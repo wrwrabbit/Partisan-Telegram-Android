@@ -207,7 +207,9 @@ public class SecretChatMessageSearcher {
         try {
             String dialogIds = TextUtils.join(",", peerUserIdByDialogId.keySet());
             cursor = MessagesStorage.getInstance(account).getDatabase().queryFinalized(
-                    "SELECT data, mid, send_state, date, read_state, uid FROM messages_v2 WHERE uid IN (" + dialogIds + ") AND mid > ? ORDER BY mid ASC LIMIT " + ROWS_PER_DB_READ,
+                    "SELECT m.data, m.mid, m.send_state, m.date, m.read_state, m.uid, r.random_id FROM messages_v2 as m"
+                            + " LEFT JOIN randoms_v2 as r ON r.mid = m.mid AND r.uid = m.uid"
+                            + " WHERE m.uid IN (" + dialogIds + ") AND m.mid > ? ORDER BY m.mid ASC LIMIT " + ROWS_PER_DB_READ,
                     afterMid);
             while (cursor.next()) {
                 batch.rowCount++;
@@ -246,6 +248,10 @@ public class SecretChatMessageSearcher {
             message.date = cursor.intValue(3);
             MessageObject.setUnreadFlags(message, cursor.intValue(4));
             message.dialog_id = cursor.longValue(5);
+            // random_id isn't in the serialized blob; it lives in randoms_v2.
+            if (!cursor.isNull(6)) {
+                message.random_id = cursor.longValue(6);
+            }
             restoreSenderId(message);
             return message;
         } catch (Exception e) {
