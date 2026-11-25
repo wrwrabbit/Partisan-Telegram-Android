@@ -14,12 +14,11 @@ import java.util.stream.Collectors;
 final class MessageTextMatcher {
     private static final Pattern WORD_SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}#$'_]+");
     private static final Pattern HASHTAG_PART_SEPARATOR = Pattern.compile("_+");
-    private static final int MIN_PREFIX_STEM_LENGTH = 3;
+    private static final int MIN_PREFIX_QUERY_WORD_LENGTH = 3;
     private static final int MAX_CACHED_STEMS_PER_LANGUAGE = 50_000;
 
     private final String normalizedQuery;
     private final List<String> queryWords;
-    private final boolean queryHasHashtagWord;
     // The query is stemmed in the language of each message it is compared with.
     private final Map<CyrillicStemmerProfile, List<String>> queryStemsByLanguage = new HashMap<>();
     private final Map<CyrillicStemmerProfile, Map<String, String>> stemCacheByLanguage = new HashMap<>();
@@ -27,27 +26,19 @@ final class MessageTextMatcher {
     MessageTextMatcher(String query) {
         normalizedQuery = normalize(query).trim();
         queryWords = splitWords(normalizedQuery);
-        queryHasHashtagWord = queryWords.stream().anyMatch(MessageTextMatcher::isHashtag);
     }
 
     boolean isQueryEmpty() {
         return normalizedQuery.isEmpty();
     }
 
-    // Matches when the text contains the whole query, or when every query word matches some
-    // word of the text by prefix or by stem. A hashtag query word matches only a hashtag that
-    // equals it or continues it after '_', so a query with one never takes the whole-query
-    // shortcut ("#foo" is inside "#foos").
     boolean matches(String text) {
         if (isQueryEmpty() || text == null || text.isEmpty()) {
             return false;
         }
         String normalizedText = normalize(text);
-        if (!queryHasHashtagWord && normalizedText.contains(normalizedQuery)) {
-            return true;
-        }
         if (queryWords.isEmpty()) {
-            return false;
+            return normalizedText.contains(normalizedQuery);
         }
         CyrillicStemmerProfile language = CyrillicLanguageDetector.detect(normalizedText);
         List<String> queryStems = getQueryStems(language);
@@ -65,11 +56,10 @@ final class MessageTextMatcher {
             return textWords.stream().anyMatch(word -> isSameOrLongerHashtag(word, queryWord));
         }
         for (String word : textWords) {
-            if (word.startsWith(queryWord)) {
+            if (queryWord.length() >= MIN_PREFIX_QUERY_WORD_LENGTH && word.startsWith(queryWord)) {
                 return true;
             }
-            String wordStem = stem(word, language);
-            if (wordStem.equals(queryStem) || queryStem.length() >= MIN_PREFIX_STEM_LENGTH && wordStem.startsWith(queryStem)) {
+            if (stem(word, language).equals(queryStem)) {
                 return true;
             }
         }
