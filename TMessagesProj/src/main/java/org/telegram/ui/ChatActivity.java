@@ -936,11 +936,12 @@ public class ChatActivity extends BaseFragment implements
     private Map<Long, Boolean[]> forwardEndReachedEncryptedGroup = new HashMap<>();
 
     private Set<Integer> postponedScrollToLastMessageQueryIndexesSetForEncryptedGroup = new HashSet<>();
-    private int encryptedGroupPageBackTargetId;
-    private int encryptedGroupPageBackFromMessageId;
-    private boolean encryptedGroupPageBackSelect;
-    private final Set<Integer> encryptedGroupPageBackLoadIndexes = new HashSet<>();
-    private AlertDialog encryptedGroupPageBackProgressDialog;
+    private int secretChatPageBackTargetId;
+    private int secretChatPageBackTargetDate;
+    private int secretChatPageBackFromMessageId;
+    private boolean secretChatPageBackSelect;
+    private final Set<Integer> secretChatPageBackLoadIndexes = new HashSet<>();
+    private AlertDialog secretChatPageBackProgressDialog;
 
     private boolean hideForwardEndReached;
     private boolean loading = true;
@@ -1942,6 +1943,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if (view instanceof ChatActionCell && ((ChatActionCell) view).getMessageObject().isDateObject) {
                 if (isInsideContainer) {
+                    return;
+                }
+                if (isEncryptedChat() && FakePasscodeUtils.isFakePasscodeActivated()) {
                     return;
                 }
                 Bundle bundle = new Bundle();
@@ -3626,7 +3630,7 @@ public class ChatActivity extends BaseFragment implements
         if (findMessagesController != null) {
             findMessagesController.stop();
         }
-        stopEncryptedGroupPageBack();
+        stopSecretChatPageBack();
 
         if (flagSecure != null) {
             flagSecure.detach();
@@ -11043,9 +11047,7 @@ public class ChatActivity extends BaseFragment implements
             searchCalendarButton.setImageResource(R.drawable.msg_calendar);
             searchCalendarButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
             searchCalendarButton.setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
-            if (!isEncryptedChat()) {
-                searchContainer.addView(searchCalendarButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 2.66f, 0, 0, 0));
-            }
+            searchContainer.addView(searchCalendarButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 2.66f, 0, 0, 0));
             searchCalendarButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
                     return;
@@ -12895,6 +12897,10 @@ public class ChatActivity extends BaseFragment implements
 
     public void jumpToDate(int date) {
         if (messages.isEmpty()) {
+            return;
+        }
+        if (isEncryptedChat()) {
+            jumpToSecretChatDate(date);
             return;
         }
         MessageObject firstMessage = messages.get(0);
@@ -17642,7 +17648,7 @@ public class ChatActivity extends BaseFragment implements
                 progressDialog.dismiss();
             }
             if (isEncryptedGroup()) {
-                startEncryptedGroupPageBack(id, fromMessageId, select);
+                startSecretChatPageBackToMessage(id, fromMessageId, select);
                 return;
             }
 
@@ -21348,7 +21354,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (index == -1) {
-            stopEncryptedGroupPageBackIfLoadDropped(queryLoadIndex);
+            stopSecretChatPageBackIfLoadDropped(queryLoadIndex);
             if (chatMode == MODE_SCHEDULED && mode == MODE_SCHEDULED && !isCache) {
                 waitingForReplyMessageLoad = true;
                 waitingForLoad.add(lastLoadIndex);
@@ -22451,7 +22457,7 @@ public class ChatActivity extends BaseFragment implements
             showFloatingTopicView(false);
         }
         addSponsoredMessages(!isFirstLoading);
-        continueEncryptedGroupPageBackIfNeeded(queryLoadIndex);
+        continueSecretChatPageBackIfNeeded(queryLoadIndex);
         checkScrollForLoad(false);
 
         if (postponedScroll && !fakePostponedScroll) {
@@ -46543,53 +46549,97 @@ public class ChatActivity extends BaseFragment implements
         return visibleMessage != null ? visibleMessage.getId() : messageId;
     }
 
-    private void startEncryptedGroupPageBack(int messageId, int fromMessageId, boolean select) {
-        stopEncryptedGroupPageBack();
-        encryptedGroupPageBackTargetId = messageId;
-        encryptedGroupPageBackFromMessageId = fromMessageId;
-        encryptedGroupPageBackSelect = select;
-        if (getParentActivity() != null) {
-            encryptedGroupPageBackProgressDialog = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, themeDelegate);
-            encryptedGroupPageBackProgressDialog.setOnCancelListener(dialog -> stopEncryptedGroupPageBack());
-            encryptedGroupPageBackProgressDialog.showDelayed(400);
-        }
-        loadNextEncryptedGroupPageBackRound();
+    private void startSecretChatPageBackToMessage(int messageId, int fromMessageId, boolean select) {
+        stopSecretChatPageBack();
+        secretChatPageBackTargetId = messageId;
+        secretChatPageBackFromMessageId = fromMessageId;
+        secretChatPageBackSelect = select;
+        showSecretChatPageBackProgress();
+        loadSecretChatPageBackRound(false);
     }
 
-    private void loadNextEncryptedGroupPageBackRound() {
+    private void jumpToSecretChatDate(int date) {
+        stopSecretChatPageBack();
+        secretChatPageBackTargetDate = date;
+        if (!forwardEndReachedForAll(0) && messages.get(0).messageOwner.date < date) {
+            showSecretChatPageBackProgress();
+            clearChatData(true);
+            loadSecretChatPageBackRound(true);
+        } else if (isEveryDialogLoadedBackToTarget()) {
+            finishSecretChatPageBackToDate();
+        } else {
+            showSecretChatPageBackProgress();
+            loadSecretChatPageBackRound(false);
+        }
+    }
+
+    private void showSecretChatPageBackProgress() {
+        if (getParentActivity() != null) {
+            secretChatPageBackProgressDialog = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, themeDelegate);
+            secretChatPageBackProgressDialog.setOnCancelListener(dialog -> stopSecretChatPageBack());
+            secretChatPageBackProgressDialog.showDelayed(400);
+        }
+    }
+
+    private void loadSecretChatPageBackRound(boolean fromBottom) {
         loading = true;
         forEachDialogId(did -> {
-            if (getEndReached(did, 0)) {
+            if (!fromBottom && isDialogLoadedBackToTarget(did)) {
                 return;
             }
-            encryptedGroupPageBackLoadIndexes.add(lastLoadIndex);
+            secretChatPageBackLoadIndexes.add(lastLoadIndex);
             waitingForLoad.add(lastLoadIndex);
-            getMessagesController().loadMessages(did, mergeDialogId, false, 50, getMaxMessageId(did, 0), 0, !getCacheEndReached(did, 0), getMinDate(did, 0), classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+            int maxId = fromBottom ? 0 : getMaxMessageId(did, 0);
+            int minDate = fromBottom ? 0 : getMinDate(did, 0);
+            boolean fromCache = fromBottom || !getCacheEndReached(did, 0);
+            getMessagesController().loadMessages(did, mergeDialogId, false, 50, maxId, 0, fromCache, minDate, classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
         });
-        if (encryptedGroupPageBackLoadIndexes.isEmpty()) {
+        if (secretChatPageBackLoadIndexes.isEmpty()) {
             loading = false;
-            finishEncryptedGroupPageBack(false);
+            if (secretChatPageBackTargetDate != 0) {
+                finishSecretChatPageBackToDate();
+            } else {
+                finishSecretChatPageBackToMessage(false);
+            }
         }
     }
 
-    private void continueEncryptedGroupPageBackIfNeeded(int queryLoadIndex) {
-        if (!encryptedGroupPageBackLoadIndexes.remove(queryLoadIndex) || !encryptedGroupPageBackLoadIndexes.isEmpty()) {
+    private boolean isEveryDialogLoadedBackToTarget() {
+        boolean[] loaded = {true};
+        forEachDialogId(did -> loaded[0] &= isDialogLoadedBackToTarget(did));
+        return loaded[0];
+    }
+
+    private boolean isDialogLoadedBackToTarget(long did) {
+        if (getEndReached(did, 0)) {
+            return true;
+        }
+        int minDate = getMinDate(did, 0);
+        return secretChatPageBackTargetDate != 0 && minDate != 0 && minDate <= secretChatPageBackTargetDate;
+    }
+
+    private void continueSecretChatPageBackIfNeeded(int queryLoadIndex) {
+        if (!secretChatPageBackLoadIndexes.remove(queryLoadIndex) || !secretChatPageBackLoadIndexes.isEmpty()) {
             return;
         }
-        MessageObject target = messagesDict[0].get(encryptedGroupPageBackTargetId);
+        if (secretChatPageBackTargetDate != 0) {
+            loadSecretChatPageBackRound(false);
+            return;
+        }
+        MessageObject target = messagesDict[0].get(secretChatPageBackTargetId);
         if (target == null) {
-            loadNextEncryptedGroupPageBackRound();
+            loadSecretChatPageBackRound(false);
         } else {
             // Loaded but not shown (e.g. a merged service message): older pages won't change that.
-            finishEncryptedGroupPageBack(messages.contains(getVisibleMessage(target)));
+            finishSecretChatPageBackToMessage(messages.contains(getVisibleMessage(target)));
         }
     }
 
-    private void finishEncryptedGroupPageBack(boolean found) {
-        int targetId = encryptedGroupPageBackTargetId;
-        int fromMessageId = encryptedGroupPageBackFromMessageId;
-        boolean select = encryptedGroupPageBackSelect;
-        stopEncryptedGroupPageBack();
+    private void finishSecretChatPageBackToMessage(boolean found) {
+        int targetId = secretChatPageBackTargetId;
+        int fromMessageId = secretChatPageBackFromMessageId;
+        boolean select = secretChatPageBackSelect;
+        stopSecretChatPageBack();
         showMessagesSearchListView(false);
         if (found) {
             scrollToMessageId(targetId, fromMessageId, select, 0, true, 0);
@@ -46598,17 +46648,32 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    private void stopEncryptedGroupPageBackIfLoadDropped(int queryLoadIndex) {
-        if (encryptedGroupPageBackLoadIndexes.contains(queryLoadIndex)) {
-            stopEncryptedGroupPageBack();
+    private void finishSecretChatPageBackToDate() {
+        int date = secretChatPageBackTargetDate;
+        stopSecretChatPageBack();
+        for (int a = messages.size() - 1; a >= 0; a--) {
+            MessageObject message = messages.get(a);
+            if (message.messageOwner.date >= date && message.getId() != 0) {
+                scrollToMessageId(message.getId(), 0, false, 0, true, 0);
+                return;
+            }
+        }
+        scrollToLastMessage(false, true);
+    }
+
+    private void stopSecretChatPageBackIfLoadDropped(int queryLoadIndex) {
+        if (secretChatPageBackLoadIndexes.contains(queryLoadIndex)) {
+            stopSecretChatPageBack();
         }
     }
 
-    private void stopEncryptedGroupPageBack() {
-        encryptedGroupPageBackLoadIndexes.clear();
-        if (encryptedGroupPageBackProgressDialog != null) {
-            encryptedGroupPageBackProgressDialog.dismiss();
-            encryptedGroupPageBackProgressDialog = null;
+    private void stopSecretChatPageBack() {
+        secretChatPageBackLoadIndexes.clear();
+        secretChatPageBackTargetId = 0;
+        secretChatPageBackTargetDate = 0;
+        if (secretChatPageBackProgressDialog != null) {
+            secretChatPageBackProgressDialog.dismiss();
+            secretChatPageBackProgressDialog = null;
         }
     }
 

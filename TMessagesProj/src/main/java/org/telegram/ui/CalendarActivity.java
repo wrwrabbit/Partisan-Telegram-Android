@@ -236,7 +236,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             };
         }
 
-        if (dialogId >= 0) {
+        if (dialogId >= 0 && !org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
             canClearHistory = true;
         } else {
             canClearHistory = false;
@@ -468,6 +468,10 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
             loading = storiesList.isLoading();
             return;
         }
+        if (org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
+            loadEncryptedCalendar();
+            return;
+        }
         loading = true;
         TLRPC.TL_messages_getSearchResultsCalendar req = new TLRPC.TL_messages_getSearchResultsCalendar();
         if (photosVideosTypeFilter == SharedMediaLayout.FILTER_PHOTOS_ONLY) {
@@ -568,6 +572,85 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 }
             }
         }));
+    }
+
+    private void loadEncryptedCalendar() {
+        loading = true;
+        listView.setItemAnimator(null);
+        org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.load(
+                currentAccount, dialogId, photosVideosTypeFilter, this::applyEncryptedCalendarResult);
+    }
+
+    private void applyEncryptedCalendarResult(org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.Result result) {
+        if (isFinished || listView == null) {
+            return;
+        }
+        for (int i = 0; i < result.mediaDays.size(); i++) {
+            org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.DayMedia item = result.mediaDays.get(i);
+            int month = item.year * 100 + item.month;
+            SparseArray<PeriodDay> monthDays = messagesByYearMounth.get(month);
+            if (monthDays == null) {
+                monthDays = new SparseArray<>();
+                messagesByYearMounth.put(month, monthDays);
+            }
+            PeriodDay periodDay = new PeriodDay();
+            periodDay.messageObject = item.messageObject;
+            periodDay.date = item.dayStartSeconds;
+            periodDay.startOffset = item.startOffset;
+            periodDay.hasImage = true;
+            monthDays.put(item.dayIndex, periodDay);
+            if (month < minMontYear || minMontYear == 0) {
+                minMontYear = month;
+            }
+        }
+
+        int newMonthCount = monthCount;
+        if (result.minDate > 0) {
+            minDate = result.minDate;
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTimeInMillis(result.minDate * 1000L);
+            calendar.set(Calendar.HOUR_OF_DAY, 0);
+            calendar.set(Calendar.MINUTE, 0);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+
+            int minYear = calendar.get(Calendar.YEAR);
+            int minMonth = calendar.get(Calendar.MONTH);
+            newMonthCount = Math.max(monthCount, (startFromYear - minYear) * 12 + (startFromMonth - minMonth) + 1);
+
+            long maxMillis = System.currentTimeMillis();
+            while (calendar.getTimeInMillis() <= maxMillis) {
+                int month = calendar.get(Calendar.YEAR) * 100 + calendar.get(Calendar.MONTH);
+                SparseArray<PeriodDay> messagesByDays = messagesByYearMounth.get(month);
+                if (messagesByDays == null) {
+                    messagesByDays = new SparseArray<>();
+                    messagesByYearMounth.put(month, messagesByDays);
+                }
+                int index = calendar.get(Calendar.DAY_OF_MONTH) - 1;
+                if (messagesByDays.get(index, null) == null) {
+                    PeriodDay periodDay = new PeriodDay();
+                    periodDay.hasImage = false;
+                    periodDay.date = (int) (calendar.getTimeInMillis() / 1000L);
+                    messagesByDays.put(index, periodDay);
+                }
+                calendar.add(Calendar.DAY_OF_MONTH, 1);
+                calendar.set(Calendar.HOUR_OF_DAY, 0);
+            }
+        }
+
+        loading = false;
+        endReached = true;
+        if (isOpened) {
+            checkEnterItems = true;
+        }
+        listView.invalidate();
+        int oldMonthCount = monthCount;
+        monthCount = newMonthCount;
+        adapter.notifyItemRangeChanged(0, oldMonthCount);
+        if (monthCount > oldMonthCount) {
+            adapter.notifyItemRangeInserted(oldMonthCount, monthCount - oldMonthCount);
+        }
+        resumeDelayedFragmentAnimation();
     }
 
     private void checkLoadNext() {
@@ -901,7 +984,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 @Override
                 public void onLongPress(MotionEvent e) {
                     super.onLongPress(e);
-                    if (calendarType != TYPE_CHAT_ACTIVITY || AndroidUtilities.isTablet()) {
+                    if (calendarType != TYPE_CHAT_ACTIVITY || org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId) || AndroidUtilities.isTablet()) {
                         return;
                     }
                     PeriodDay periodDay = getDayAtCoord(e.getX(), e.getY());
@@ -998,7 +1081,7 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                     }
                 }
             });
-            gestureDetector.setIsLongpressEnabled(calendarType == TYPE_CHAT_ACTIVITY);
+            gestureDetector.setIsLongpressEnabled(calendarType == TYPE_CHAT_ACTIVITY && !org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId));
         }
 
         private void startSelectionAnimation(int fromDate, int toDate) {
