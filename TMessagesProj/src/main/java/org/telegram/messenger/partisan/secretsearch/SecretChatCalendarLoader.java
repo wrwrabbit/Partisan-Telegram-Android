@@ -214,10 +214,11 @@ public class SecretChatCalendarLoader {
     }
 
     private static int startOfDaySeconds(Calendar calendar) {
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        return (int) (calendar.getTimeInMillis() / 1000L);
+        Calendar dayStart = (Calendar) calendar.clone();
+        dayStart.set(Calendar.HOUR_OF_DAY, 0);
+        dayStart.set(Calendar.MINUTE, 0);
+        dayStart.set(Calendar.SECOND, 0);
+        dayStart.set(Calendar.MILLISECOND, 0);
+        return (int) (dayStart.getTimeInMillis() / 1000L);
     }
 }

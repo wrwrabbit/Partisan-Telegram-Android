@@ -585,8 +585,32 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
         if (isFinished || listView == null) {
             return;
         }
-        for (int i = 0; i < result.mediaDays.size(); i++) {
-            org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.DayMedia item = result.mediaDays.get(i);
+        populateEncryptedMediaDays(result.mediaDays);
+
+        int newMonthCount = monthCount;
+        if (result.minDate > 0) {
+            minDate = result.minDate;
+            newMonthCount = fillEmptyDaysAndComputeMonthCount(result.minDate);
+        }
+
+        loading = false;
+        endReached = true;
+        if (isOpened) {
+            checkEnterItems = true;
+        }
+        listView.invalidate();
+        int oldMonthCount = monthCount;
+        monthCount = newMonthCount;
+        adapter.notifyItemRangeChanged(0, oldMonthCount);
+        if (monthCount > oldMonthCount) {
+            adapter.notifyItemRangeInserted(oldMonthCount, monthCount - oldMonthCount);
+        }
+        resumeDelayedFragmentAnimation();
+    }
+
+    private void populateEncryptedMediaDays(java.util.List<org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.DayMedia> mediaDays) {
+        for (int i = 0; i < mediaDays.size(); i++) {
+            org.telegram.messenger.partisan.secretsearch.SecretChatCalendarLoader.DayMedia item = mediaDays.get(i);
             int month = item.year * 100 + item.month;
             SparseArray<PeriodDay> monthDays = messagesByYearMounth.get(month);
             if (monthDays == null) {
@@ -603,54 +627,39 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
                 minMontYear = month;
             }
         }
+    }
 
-        int newMonthCount = monthCount;
-        if (result.minDate > 0) {
-            minDate = result.minDate;
-            Calendar calendar = Calendar.getInstance();
-            calendar.setTimeInMillis(result.minDate * 1000L);
-            calendar.set(Calendar.HOUR_OF_DAY, 0);
-            calendar.set(Calendar.MINUTE, 0);
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
+    private int fillEmptyDaysAndComputeMonthCount(int earliestDate) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTimeInMillis(earliestDate * 1000L);
+        calendar.set(Calendar.HOUR_OF_DAY, 0);
+        calendar.set(Calendar.MINUTE, 0);
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
 
-            int minYear = calendar.get(Calendar.YEAR);
-            int minMonth = calendar.get(Calendar.MONTH);
-            newMonthCount = Math.max(monthCount, (startFromYear - minYear) * 12 + (startFromMonth - minMonth) + 1);
+        int minYear = calendar.get(Calendar.YEAR);
+        int minMonth = calendar.get(Calendar.MONTH);
+        int newMonthCount = Math.max(monthCount, (startFromYear - minYear) * 12 + (startFromMonth - minMonth) + 1);
 
-            long maxMillis = System.currentTimeMillis();
-            while (calendar.getTimeInMillis() <= maxMillis) {
-                int month = calendar.get(Calendar.YEAR) * 100 + calendar.get(Calendar.MONTH);
-                SparseArray<PeriodDay> messagesByDays = messagesByYearMounth.get(month);
-                if (messagesByDays == null) {
-                    messagesByDays = new SparseArray<>();
-                    messagesByYearMounth.put(month, messagesByDays);
-                }
-                int index = calendar.get(Calendar.DAY_OF_MONTH) - 1;
-                if (messagesByDays.get(index, null) == null) {
-                    PeriodDay periodDay = new PeriodDay();
-                    periodDay.hasImage = false;
-                    periodDay.date = (int) (calendar.getTimeInMillis() / 1000L);
-                    messagesByDays.put(index, periodDay);
-                }
-                calendar.add(Calendar.DAY_OF_MONTH, 1);
-                calendar.set(Calendar.HOUR_OF_DAY, 0);
+        long maxMillis = System.currentTimeMillis();
+        while (calendar.getTimeInMillis() <= maxMillis) {
+            int month = calendar.get(Calendar.YEAR) * 100 + calendar.get(Calendar.MONTH);
+            SparseArray<PeriodDay> monthDays = messagesByYearMounth.get(month);
+            if (monthDays == null) {
+                monthDays = new SparseArray<>();
+                messagesByYearMounth.put(month, monthDays);
             }
+            int dayIndex = calendar.get(Calendar.DAY_OF_MONTH) - 1;
+            if (monthDays.get(dayIndex, null) == null) {
+                PeriodDay periodDay = new PeriodDay();
+                periodDay.hasImage = false;
+                periodDay.date = (int) (calendar.getTimeInMillis() / 1000L);
+                monthDays.put(dayIndex, periodDay);
+            }
+            calendar.add(Calendar.DAY_OF_MONTH, 1);
+            calendar.set(Calendar.HOUR_OF_DAY, 0);
         }
-
-        loading = false;
-        endReached = true;
-        if (isOpened) {
-            checkEnterItems = true;
-        }
-        listView.invalidate();
-        int oldMonthCount = monthCount;
-        monthCount = newMonthCount;
-        adapter.notifyItemRangeChanged(0, oldMonthCount);
-        if (monthCount > oldMonthCount) {
-            adapter.notifyItemRangeInserted(oldMonthCount, monthCount - oldMonthCount);
-        }
-        resumeDelayedFragmentAnimation();
+        return newMonthCount;
     }
 
     private void checkLoadNext() {
