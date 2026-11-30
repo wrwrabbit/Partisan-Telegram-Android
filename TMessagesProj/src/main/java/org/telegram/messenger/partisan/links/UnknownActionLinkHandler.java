@@ -1,14 +1,30 @@
 package org.telegram.messenger.partisan.links;
 
-import org.telegram.messenger.NotificationCenter;
-import org.telegram.messenger.UserConfig;
+import android.app.Activity;
+import android.content.Context;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.LaunchActivity;
 
 import java.util.Map;
 
 public class UnknownActionLinkHandler implements PartisanLinkHandler {
     @Override
-    public void handleLinkAction(Map<String, String> parameters) {
-        NotificationCenter notificationCenter = NotificationCenter.getInstance(UserConfig.selectedAccount);
-        notificationCenter.postNotificationName(NotificationCenter.unknownPartisanActionLinkOpened);
+    public void handleLinkAction(Context context, int accountNum, Map<String, String> parameters) {
+        if (context == null) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            AlertDialog.Builder builder = AlertsCreator.createSimpleAlert(context, LocaleController.getString(R.string.UnknownPartisanLinkWarning));
+            if (context instanceof LaunchActivity) {
+                ((LaunchActivity) context).showAlertDialog(builder);
+            } else if (context instanceof Activity) {
+                builder.show();
+            }
+        });
     }
 }

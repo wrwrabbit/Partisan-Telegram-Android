@@ -1,48 +1,75 @@
 package org.telegram.messenger.partisan.links;
 
+import android.content.Context;
 import android.net.Uri;
 
+import org.telegram.messenger.BaseController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-public class PartisanLinkController {
-    private static final PartisanLinkController instance = new PartisanLinkController();
-    private final Map<String, PartisanLinkHandler> linkHandlers = new ConcurrentHashMap<>();
+public class PartisanLinkController extends BaseController {
+    private static volatile PartisanLinkController[] Instance = new PartisanLinkController[UserConfig.MAX_ACCOUNT_COUNT];
+    private final Map<String, List<PartisanLinkHandler>> linkHandlers = new ConcurrentHashMap<>();
 
-    public static PartisanLinkController getInstance() {
-        return instance;
+    public static PartisanLinkController getInstance(int num) {
+        PartisanLinkController localInstance = Instance[num];
+        if (localInstance == null) {
+            synchronized (PartisanLinkController.class) {
+                localInstance = Instance[num];
+                if (localInstance == null) {
+                    Instance[num] = localInstance = new PartisanLinkController(num);
+                }
+            }
+        }
+        return localInstance;
+    }
+
+    private PartisanLinkController(int num) {
+        super(num);
     }
 
     public void addActionHandler(String actionName, PartisanLinkHandler handler) {
-        linkHandlers.put(actionName, handler);
+        List<PartisanLinkHandler> handlers = linkHandlers.computeIfAbsent(actionName, k -> new CopyOnWriteArrayList<>());
+        synchronized (handlers) {
+            if (!handlers.contains(handler)) {
+                handlers.add(handler);
+            }
+        }
     }
 
-    public void removeActionHandler(String actionName) {
-        linkHandlers.remove(actionName);
+    public void removeActionHandler(String actionName, PartisanLinkHandler handler) {
+        List<PartisanLinkHandler> handlers = linkHandlers.get(actionName);
+        if (handlers != null) {
+            synchronized (handlers) {
+                handlers.remove(handler);
+            }
+        }
     }
 
-    public static boolean tryProcessAction(Uri uri) {
-        return instance.tryProcessActionInternal(uri);
-    }
-
-    private boolean tryProcessActionInternal(Uri uri) {
+    public boolean tryProcessAction(Context context, Uri uri) {
         LinkParser parser = new LinkParser(uri);
         if (FakePasscodeUtils.isFakePasscodeActivated() || !parser.isPartisanLink()) {
             return false;
         }
         String actionName = parser.getActionName();
-        PartisanLinkHandler handler = getLinkHandler(actionName);
-        handler.handleLinkAction(parser.getActionParams());
+        Map<String, String> params = parser.getActionParams();
+        for (PartisanLinkHandler handler : getLinkHandlers(actionName)) {
+            handler.handleLinkAction(context, currentAccount, params);
+        }
         return true;
     }
 
-    private PartisanLinkHandler getLinkHandler(String actionName) {
-        PartisanLinkHandler handler = linkHandlers.get(actionName);
-        if (handler == null) {
-            handler = new UnknownActionLinkHandler();
+    private List<PartisanLinkHandler> getLinkHandlers(String actionName) {
+        List<PartisanLinkHandler> handlers = linkHandlers.get(actionName);
+        if (handlers != null && !handlers.isEmpty()) {
+            return handlers;
         }
-        return handler;
+        return Collections.singletonList(new UnknownActionLinkHandler());
     }
 }

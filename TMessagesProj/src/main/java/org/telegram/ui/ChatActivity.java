@@ -3071,7 +3071,7 @@ public class ChatActivity extends BaseFragment implements
 
         dialog_id_Long = dialog_id;
 
-        findMessagesController = FindMessagesController.createAndStartIfNeed(dialog_id, new FindMessagesControllerDelegate());
+        findMessagesController = FindMessagesController.createIfNeed(currentAccount, dialog_id, new FindMessagesControllerDelegate());
 
         transitionAnimationGlobalIndex = NotificationCenter.getGlobalInstance().setAnimationInProgress(transitionAnimationGlobalIndex, new int[0]);
 
@@ -3607,9 +3607,6 @@ public class ChatActivity extends BaseFragment implements
             AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
             chatInviteRunnable = null;
         }
-        if (findMessagesController != null) {
-            findMessagesController.stop();
-        }
         getNotificationCenter().removePostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getMessagesController().setLastCreatedDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
 
@@ -3628,7 +3625,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (findMessagesController != null) {
-            findMessagesController.stop();
+            findMessagesController.onDestroy();
         }
         stopSecretChatPageBack();
 
@@ -30676,6 +30673,9 @@ public class ChatActivity extends BaseFragment implements
             finishHiddenChatFragment();
             return;
         }
+        if (findMessagesController != null) {
+            findMessagesController.onResume();
+        }
 
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
@@ -30903,6 +30903,9 @@ public class ChatActivity extends BaseFragment implements
             getNotificationsController().setOpenedDialogId(0, 0);
         }
         Bulletin.removeDelegate(this);
+        if (findMessagesController != null) {
+            findMessagesController.onPause();
+        }
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
         if (!ignoreAttachOnPause && chatActivityEnterView != null && bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) {
             chatActivityEnterView.onPause();

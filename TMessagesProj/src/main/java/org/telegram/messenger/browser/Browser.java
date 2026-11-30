@@ -307,7 +307,7 @@ public class Browser {
         if (context == null || uri == null) {
             return;
         }
-        if (PartisanLinkController.tryProcessAction(uri)) {
+        if (PartisanLinkController.getInstance(UserConfig.selectedAccount).tryProcessAction(context, uri)) {
             return;
         }
         final int currentAccount = UserConfig.selectedAccount;

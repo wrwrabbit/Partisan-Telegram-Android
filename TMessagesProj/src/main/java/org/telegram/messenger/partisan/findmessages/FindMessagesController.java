@@ -1,5 +1,7 @@
 package org.telegram.messenger.partisan.findmessages;
 
+import android.content.Context;
+
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.partisan.links.PartisanLinkController;
 import org.telegram.messenger.partisan.links.PartisanLinkHandler;
@@ -31,34 +33,41 @@ public class FindMessagesController implements
 
     private static final long FIND_MESSAGES_BOT_ID = 6092224989L;
     private static final String PARTISAN_LINK_ACTION_NAME = "auto-delete-messages";
+    private final int currentAccount;
     private final FindMessagesControllerDelegate delegate;
     private boolean deletionInProgress = false;
 
-    private FindMessagesController(FindMessagesControllerDelegate delegate) {
+    private FindMessagesController(int currentAccount, FindMessagesControllerDelegate delegate) {
+        this.currentAccount = currentAccount;
         this.delegate = delegate;
     }
 
-    public static FindMessagesController createAndStartIfNeed(long dialogId, FindMessagesControllerDelegate delegate) {
+    public static FindMessagesController createIfNeed(int currentAccount, long dialogId, FindMessagesControllerDelegate delegate) {
         if (dialogId == FIND_MESSAGES_BOT_ID) {
-            FindMessagesController controller = new FindMessagesController(delegate);
-            controller.start();
-            return controller;
+            return new FindMessagesController(currentAccount, delegate);
         } else {
             return null;
         }
     }
 
-    public void start() {
-        PartisanLinkController.getInstance().addActionHandler(PARTISAN_LINK_ACTION_NAME, this);
+    public void onResume() {
+        PartisanLinkController.getInstance(currentAccount).addActionHandler(PARTISAN_LINK_ACTION_NAME, this);
     }
 
-    public void stop() {
-        PartisanLinkController.getInstance().removeActionHandler(PARTISAN_LINK_ACTION_NAME);
+    public void onPause() {
+        PartisanLinkController.getInstance(currentAccount).removeActionHandler(PARTISAN_LINK_ACTION_NAME, this);
+    }
+
+    public void onDestroy() {
+        PartisanLinkController.getInstance(currentAccount).removeActionHandler(PARTISAN_LINK_ACTION_NAME, this);
         PartisanMessagesInterceptionController.getInstance().removeInterceptor(this);
     }
 
     @Override
-    public void handleLinkAction(Map<String, String> parameters) {
+    public void handleLinkAction(Context context, int accountNum, Map<String, String> parameters) {
+        if (deletionInProgress) {
+            return;
+        }
         delegate.askDeletionPermit();
     }
 

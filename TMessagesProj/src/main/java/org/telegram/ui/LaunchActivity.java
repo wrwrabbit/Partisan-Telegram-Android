@@ -1391,7 +1391,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             .add(NotificationCenter.needShowPlayServicesAlert)
             .add(NotificationCenter.fileLoaded)
             .add(NotificationCenter.fileLoadFailed)
-            .add(NotificationCenter.unknownPartisanActionLinkOpened)
             .add(NotificationCenter.historyImportProgressChanged)
             .add(NotificationCenter.groupCallUpdated)
             .add(NotificationCenter.stickersImportComplete)
@@ -7981,8 +7980,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             System.exit(0);
         } else if (id == NotificationCenter.shouldHideApp) {
             moveTaskToBack(true);
-        } else if (id == NotificationCenter.unknownPartisanActionLinkOpened) {
-            showAlertDialog(AlertsCreator.createSimpleAlert(this, LocaleController.getString(R.string.UnknownPartisanLinkWarning)));
         } else if (id == NotificationCenter.tlSchemeParseException) {
             if (BuildConfig.DEBUG_PRIVATE_VERSION) {
                 return;
