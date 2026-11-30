@@ -63,6 +63,7 @@ import org.telegram.messenger.partisan.secretgroups.action.EncryptedGroupAction;
 import org.telegram.messenger.partisan.secretgroups.action.NewAvatarAction;
 import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
+import org.telegram.messenger.partisan.SecretChatCommandHelper;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
@@ -7806,10 +7807,11 @@ public class MessageObject {
                         FileLog.e(e);
                     }
                 }
-                addUrlsByPattern(isOutOwner(), caption, true, 0, 0, true);
+                addUrlsByPattern(isOutOwner(), caption, !DialogObject.isEncryptedDialog(getDialogId()), 0, 0, true);
             }
 
             addEntitiesToText(caption, useManualParse);
+            SecretChatCommandHelper.addCommandSpansIfSecretChat(this, caption);
             caption = FormattedDateSpan.applyFormatedDateEntities(caption);
             if (isVideo()) {
                 addUrlsByPattern(isOutOwner(), caption, true, 3, (int) getDuration(), false);
@@ -8713,7 +8715,7 @@ public class MessageObject {
         );
 
         if (useManualParse) {
-            addLinks(isOutOwner(), messageText, true, true);
+            addLinks(isOutOwner(), messageText, !DialogObject.isEncryptedDialog(getDialogId()), true);
         } else {
             addPhoneLinks(messageText);
         }
@@ -8726,7 +8728,9 @@ public class MessageObject {
         if (!(messageText instanceof Spannable)) {
             messageText = new SpannableStringBuilder(messageText);
         }
-        return addEntitiesToText(messageText, useManualParse);
+        boolean hasUrls = addEntitiesToText(messageText, useManualParse);
+        SecretChatCommandHelper.addCommandSpansIfSecretChat(this, messageText);
+        return hasUrls;
     }
 
     public static StaticLayout makeStaticLayout(CharSequence text_, TextPaint paint, int width, float lineSpacingMult, float lineSpacingAdd, boolean dontIncludePad) {

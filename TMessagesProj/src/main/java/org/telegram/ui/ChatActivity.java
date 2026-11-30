@@ -12870,6 +12870,8 @@ public class ChatActivity extends BaseFragment implements
         URLSpanBotCommand.enabled = false;
         if (currentUser != null && currentUser.bot) {
             URLSpanBotCommand.enabled = !UserObject.isReplyUser(currentUser);
+        } else if (isEncryptedChat() && !FakePasscodeUtils.isFakePasscodeActivated()) {
+            URLSpanBotCommand.enabled = true;
         } else if (chatInfo instanceof TLRPC.TL_chatFull) {
             for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
                 TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
