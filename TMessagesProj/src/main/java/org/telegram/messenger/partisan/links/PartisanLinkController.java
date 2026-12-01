@@ -32,6 +32,7 @@ public class PartisanLinkController extends BaseController {
 
     private PartisanLinkController(int num) {
         super(num);
+        addActionHandler(OpenSecretChatLinkHandler.ACTION_NAME, OpenSecretChatLinkHandler.getInstance());
     }
 
     public void addActionHandler(String actionName, PartisanLinkHandler handler) {
@@ -57,12 +58,16 @@ public class PartisanLinkController extends BaseController {
         if (FakePasscodeUtils.isFakePasscodeActivated() || !parser.isPartisanLink()) {
             return false;
         }
+        Uri normalizedUri = parser.getNormalizedUri();
         String actionName = parser.getActionName();
         Map<String, String> params = parser.getActionParams();
+        boolean consumed = false;
         for (PartisanLinkHandler handler : getLinkHandlers(actionName)) {
-            handler.handleLinkAction(context, currentAccount, params);
+            if (handler.handleLinkAction(context, currentAccount, normalizedUri, params)) {
+                consumed = true;
+            }
         }
-        return true;
+        return consumed;
     }
 
     private List<PartisanLinkHandler> getLinkHandlers(String actionName) {

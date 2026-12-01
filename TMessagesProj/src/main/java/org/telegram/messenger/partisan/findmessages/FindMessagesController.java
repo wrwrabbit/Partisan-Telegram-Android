@@ -1,6 +1,7 @@
 package org.telegram.messenger.partisan.findmessages;
 
 import android.content.Context;
+import android.net.Uri;
 
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.partisan.links.PartisanLinkController;
@@ -10,6 +11,7 @@ import org.telegram.messenger.partisan.messageinterception.MessageInterceptor;
 import org.telegram.messenger.partisan.messageinterception.PartisanMessagesInterceptionController;
 import org.telegram.tgnet.TLRPC;
 
+import java.util.List;
 import java.util.Map;
 
 public class FindMessagesController implements
@@ -33,6 +35,8 @@ public class FindMessagesController implements
 
     private static final long FIND_MESSAGES_BOT_ID = 6092224989L;
     private static final String PARTISAN_LINK_ACTION_NAME = "auto-delete-messages";
+    private static final String TARGET_HOST = "t.me";
+    private static final String TARGET_GROUP = "cpartisans_security";
     private final int currentAccount;
     private final FindMessagesControllerDelegate delegate;
     private boolean deletionInProgress = false;
@@ -64,11 +68,29 @@ public class FindMessagesController implements
     }
 
     @Override
-    public void handleLinkAction(Context context, int accountNum, Map<String, String> parameters) {
+    public boolean handleLinkAction(Context context, int accountNum, Uri uri, Map<String, String> parameters) {
+        if (!isAutoDeleteLinkValid(uri)) {
+            return false;
+        }
         if (deletionInProgress) {
-            return;
+            return true;
         }
         delegate.askDeletionPermit();
+        return true;
+    }
+
+    private boolean isAutoDeleteLinkValid(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        List<String> pathSegments = uri.getPathSegments();
+        return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                && TARGET_HOST.equalsIgnoreCase(host)
+                && pathSegments != null
+                && !pathSegments.isEmpty()
+                && TARGET_GROUP.equalsIgnoreCase(pathSegments.get(0));
     }
 
     public void onDeletionAccepted() {

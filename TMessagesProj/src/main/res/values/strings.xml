@@ -11875,6 +11875,8 @@
     <string name="FindMessagesDialogTitle">Removing messages from chats</string>
     <string name="FindMessagesConfirm">Your messages from chats will be deleted. Continue?</string>
     <string name="UnknownPartisanLinkWarning">This link is not supported by the current version of Partisan Telegram. Please update the application.\n\nIf you are already using the latest version of the application, this link may not be correct.</string>
+    <string name="IncorrectPartisanLink">This partisan link is incorrect.</string>
+    <string name="OpenSecretChatBlockedUser">Unblock this user first to start a secret chat with them.</string>
     <string name="ConfirmDangerousAction">Protection against accidental clicks</string>
     <string name="ConfirmDangerousActionInfo">Confirmation will be required for actions such as subscribing to a channel or setting a reaction. This will protect you from de-anonymization due to accidental clicks.</string>
     <string name="ConfirmDangerousActionAlertInfo">Are you sure you want to perform the selected action?</string>

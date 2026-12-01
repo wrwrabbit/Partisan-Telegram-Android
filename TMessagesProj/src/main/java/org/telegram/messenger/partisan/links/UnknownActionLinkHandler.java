@@ -2,6 +2,7 @@ package org.telegram.messenger.partisan.links;
 
 import android.app.Activity;
 import android.content.Context;
+import android.net.Uri;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -14,9 +15,9 @@ import java.util.Map;
 
 public class UnknownActionLinkHandler implements PartisanLinkHandler {
     @Override
-    public void handleLinkAction(Context context, int accountNum, Map<String, String> parameters) {
+    public boolean handleLinkAction(Context context, int accountNum, Uri uri, Map<String, String> parameters) {
         if (context == null) {
-            return;
+            return true;
         }
         AndroidUtilities.runOnUIThread(() -> {
             AlertDialog.Builder builder = AlertsCreator.createSimpleAlert(context, LocaleController.getString(R.string.UnknownPartisanLinkWarning));
@@ -26,5 +27,6 @@ public class UnknownActionLinkHandler implements PartisanLinkHandler {
                 builder.show();
             }
         });
+        return true;
     }
 }

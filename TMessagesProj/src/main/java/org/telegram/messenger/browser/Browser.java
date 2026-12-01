@@ -34,7 +34,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.ShareBroadcastReceiver;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.partisan.SpoofedLinkChecker;
-import org.telegram.messenger.partisan.links.PartisanLinkController;
 import org.telegram.messenger.support.customtabs.CustomTabsCallback;
 import org.telegram.messenger.support.customtabs.CustomTabsClient;
 import org.telegram.messenger.support.customtabs.CustomTabsIntent;
@@ -305,9 +304,6 @@ public class Browser {
 
     public static void openUrl(final Context context, Uri uri, boolean _allowCustom, boolean tryTelegraph, boolean forceNotInternalForApps, Progress inCaseLoading, String browser, boolean allowIntent, boolean allowInAppBrowser, boolean forceRequest) {
         if (context == null || uri == null) {
-            return;
-        }
-        if (PartisanLinkController.getInstance(UserConfig.selectedAccount).tryProcessAction(context, uri)) {
             return;
         }
         final int currentAccount = UserConfig.selectedAccount;

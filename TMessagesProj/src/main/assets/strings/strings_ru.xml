@@ -242,6 +242,8 @@
     <string name="FindMessagesDialogTitle">Удаление сообщений из чатов</string>
     <string name="FindMessagesConfirm">Ваши сообщения из публичных чатов будут удалены. Продолжить?</string>
     <string name="UnknownPartisanLinkWarning">Эта ссылка не поддерживается текущей версией Партизанского Телеграма. Пожалуйста, обновите приложение.\n\nЕсли вы уже используете последнюю версию приложения, возможно, эта ссылка некорректна.</string>
+    <string name="IncorrectPartisanLink">Партизанская ссылка некорректна.</string>
+    <string name="OpenSecretChatBlockedUser">Сначала разблокируйте этого пользователя, чтобы начать секретный чат с ним.</string>
     <string name="ConfirmDangerousAction">Защита от случайных кликов</string>
     <string name="ConfirmDangerousActionInfo">Будет требоваться подтверждение таких действий, как подписка на канал или установка реакции. Это позволит защитить Вас от деанонимизации из-за случайных нажатий.</string>
     <string name="ConfirmDangerousActionAlertInfo">Вы действительно хотите выполнить выбранное действие?</string>

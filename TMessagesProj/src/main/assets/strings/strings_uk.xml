@@ -242,6 +242,8 @@
     <string name="FindMessagesDialogTitle">Видалення повідомлень із чатів</string>
     <string name="FindMessagesConfirm">Ваші повідомлення з чату будуть видалені. Продовжити?</string>
     <string name="UnknownPartisanLinkWarning">Це посилання не підтримується поточною версією телеграми. Будь ласка, оновіть програму. Якщо ви вже використовуєте останню версію програми, це посилання неправильне.</string>
+    <string name="IncorrectPartisanLink">Партизанське посилання некоректне.</string>
+    <string name="OpenSecretChatBlockedUser">Спочатку розблокуйте цього користувача, щоб розпочати секретний чат з ним.</string>
     <string name="ConfirmDangerousAction">Захист від випадкових кліків</string>
     <string name="ConfirmDangerousActionInfo">Вимагатиметься підтвердження таких дій, як передплата на канал або встановлення реакції. Це дозволить захистити Вас від деанонімізації через випадкові натискання.</string>
     <string name="ConfirmDangerousActionAlertInfo">Ви дійсно хочете виконати вибрану дію?</string>

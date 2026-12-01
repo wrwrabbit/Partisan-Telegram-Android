@@ -242,6 +242,8 @@
     <string name="FindMessagesDialogTitle">Выдаленне паведамленняў з чатаў</string>
     <string name="FindMessagesConfirm">Вашы паведамленні з публічных чатаў будуць выдаленыя. Працягнуць?</string>
     <string name="UnknownPartisanLinkWarning">Гэтая спасылка не падтрымліваецца бягучай версіяй Партызанскага Тэлеграма. Калі ласка, абнавіце праграму.\n\nКалі вы ўжо карыстаецеся апошнюю версію прыкладання, магчыма, гэтая спасылка некарэктная.</string>
+    <string name="IncorrectPartisanLink">Партызанская спасылка некарэктная.</string>
+    <string name="OpenSecretChatBlockedUser">Спачатку разблакіруйце гэтага карыстальніка, каб пачаць сакрэтны чат з ім.</string>
     <string name="ConfirmDangerousAction">Ахова ад выпадковых клікаў</string>
     <string name="ConfirmDangerousActionInfo">Будзе патрабавацца пацвярджэнне такіх дзеянняў, як падпіска на канал або ўстаноўка рэакцыі. Гэта дазволіць абараніць Вас ад дэананімізацыі з-за выпадковых націскаў.</string>
     <string name="ConfirmDangerousActionAlertInfo">Вы сапраўды хочаце выканаць выбранае дзеянне?</string>

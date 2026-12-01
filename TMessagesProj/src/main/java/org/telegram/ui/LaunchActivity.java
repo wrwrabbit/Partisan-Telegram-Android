@@ -149,6 +149,7 @@ import org.telegram.messenger.partisan.appmigration.AppMigrator;
 import org.telegram.messenger.partisan.appmigration.AppMigratorPreferences;
 import org.telegram.messenger.partisan.appmigration.MaskedMigratorHelper;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionPostRestartCleaner;
+import org.telegram.messenger.partisan.links.PartisanLinkController;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroup;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupUtils;
 import org.telegram.messenger.partisan.update.UpdateChecker;
@@ -1975,6 +1976,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                 } else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
                     Uri data = intent.getData();
+                    if (data != null && UserConfig.getInstance(intentAccount[0]).isClientActivated()
+                            && PartisanLinkController.getInstance(intentAccount[0]).tryProcessAction(this, data)) {
+                        if (progress != null) {
+                            progress.end();
+                        }
+                        return true;
+                    }
 
                     final LinkManager linkManager = new LinkManager(this, intentAccount[0], progress, openedTelegram);
                     if (linkManager.handle(data)) {
