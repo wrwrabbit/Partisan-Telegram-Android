@@ -170,6 +170,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.PartisanWarningDialogBuilder;
+import org.telegram.messenger.partisan.secretbots.SecretBotController;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroup;
 import org.telegram.messenger.partisan.ui.PTelegramSettingsFragment;
 import org.telegram.tgnet.ConnectionsManager;
@@ -7541,7 +7542,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             o.setScrimViewBackground(listView.getClipBackground(view));
             o.setLongPressSelectionEnabled(false);
             if (position == phoneRow) {
-                if (userInfo != null && userInfo.phone_calls_available) {
+                if (userInfo != null && userInfo.phone_calls_available && !isSecretBot()) {
                     o.add(R.drawable.msg_calls, getString(R.string.CallViaTelegram), () -> {
                         if (getParentActivity() == null) return;
                         VoIPHelper.startCall(user, false, userInfo != null && userInfo.video_calls_available, getParentActivity(), userInfo, getAccountInstance());
@@ -11551,6 +11552,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     newString2 = UserObject.getBotStatus(user);
                 }
+            } else if (isSecretBot()) {
+                newString2 = LocaleController.getString(R.string.Bot);
             } else {
                 isOnline[0] = false;
                 newString2 = LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null);
@@ -12234,6 +12237,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return color;
     }
 
+    private boolean isSecretBot() {
+        return currentEncryptedChat != null
+                && SecretBotController.getInstance(currentAccount).isSecretBot(currentEncryptedChat.id);
+    }
+
     private void createActionBarMenu(boolean animated) {
         if (actionBar == null || otherItem == null) {
             return;
@@ -12289,7 +12297,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     editItemVisible = true;
                 }
 
-                if (userInfo != null && userInfo.phone_calls_available) {
+                if (userInfo != null && userInfo.phone_calls_available && !isSecretBot()) {
                     callItemVisible = true;
                     videoCallItemVisible = userInfo.video_calls_available;
                 }

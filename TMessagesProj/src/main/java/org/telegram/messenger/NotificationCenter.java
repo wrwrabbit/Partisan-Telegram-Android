@@ -311,6 +311,7 @@ public class NotificationCenter {
     public static final int onFileProtectedDbCleared = totalEvents++;
     public static final int voiceChangingStateChanged = totalEvents++;
     public static final int passwordlessModeActivated = totalEvents++;
+    public static final int secretBotCommandsUpdated = totalEvents++;
 
 
     //global

@@ -11388,7 +11388,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             animated = false;
         }
         boolean hasBotWebView = hasBotWebView();
-        boolean canShowBotsMenu = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
+        boolean canShowBotsMenu = botMenuButtonType != BotMenuButtonType.NO_BUTTON && (dialog_id > 0 || DialogObject.isEncryptedDialog(dialog_id));
         boolean wasVisible = botButton != null && botButton.getVisibility() == VISIBLE;
         if (hasBotWebView || hasBotCommands || hasQuickReplies || botReplyMarkup != null) {
             if (botReplyMarkup != null) {
@@ -11464,7 +11464,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void updateBotWebView(boolean animated) {
-        if (botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0) {
+        if (botMenuButtonType != BotMenuButtonType.NO_BUTTON && (dialog_id > 0 || DialogObject.isEncryptedDialog(dialog_id))) {
             createBotCommandsMenuButton();
         }
         if (botCommandsMenuButton != null) {
@@ -14737,7 +14737,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void setBotInfo(LongSparseArray<TL_bots.BotInfo> botInfo, boolean animate) {
         lastBotInfo = botInfo;
 
-        if (botInfo.size() == 1 && botInfo.valueAt(0).user_id == dialog_id) {
+        if (botInfo.size() == 1 && (botInfo.valueAt(0).user_id == dialog_id || DialogObject.isEncryptedDialog(dialog_id))) {
             TL_bots.BotInfo info = botInfo.valueAt(0);
             TL_bots.BotMenuButton menuButton = info.menu_button;
             if (menuButton instanceof TL_bots.TL_botMenuButton) {

@@ -49,6 +49,7 @@ import org.telegram.messenger.partisan.fileprotection.FileProtectionSettings;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionUtils;
 import org.telegram.messenger.partisan.fileprotection.UsersWithSecretChatsCache;
 import org.telegram.messenger.partisan.messageinterception.PartisanMessagesInterceptionController;
+import org.telegram.messenger.partisan.secretbots.SecretBotController;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroup;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupState;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupUtils;
@@ -537,6 +538,7 @@ public class MessagesStorage extends BaseController {
             "enc_groups",
             "enc_group_inner_chats",
             "drafts",
+            "secret_bot_commands",
             "channel_users_v2",
             "channel_admins_v3",
             "contacts",
@@ -4564,6 +4566,8 @@ public class MessagesStorage extends BaseController {
                     } else {
                         database.executeFast("DELETE FROM enc_chats WHERE uid = " + DialogObject.getEncryptedChatId(did)).stepThis().dispose();
                         database.executeFast("DELETE FROM enc_groups WHERE encrypted_group_id = " + DialogObject.getEncryptedChatId(did)).stepThis().dispose();
+                        database.executeFast("DELETE FROM secret_bot_commands WHERE encrypted_chat_id = " + DialogObject.getEncryptedChatId(did)).stepThis().dispose();
+                        SecretBotController.getInstance(currentAccount).onEncryptedChatDeleted(DialogObject.getEncryptedChatId(did));
                     }
                 } else if (messagesOnly == 2) {
                     cursor = database.queryFinalized("SELECT last_mid_i, last_mid FROM dialogs WHERE did = " + did);

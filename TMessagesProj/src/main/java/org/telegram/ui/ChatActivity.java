@@ -205,6 +205,7 @@ import org.telegram.messenger.partisan.SpoofedLinkChecker;
 import org.telegram.messenger.partisan.UserMessagesDeleter;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.partisan.findmessages.FindMessagesController;
+import org.telegram.messenger.partisan.secretbots.SecretBotController;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroup;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupState;
 import org.telegram.messenger.partisan.secretgroups.action.EncryptedGroupAction;
@@ -3034,6 +3035,12 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             dialog_id = DialogObject.makeEncryptedDialogId(encId);
+            SecretBotController secretBotController = SecretBotController.getInstance(currentAccount);
+            TL_bots.BotInfo secretBotInfo = secretBotController.buildBotInfo(encId, currentUser.id);
+            if (secretBotInfo != null) {
+                botInfo.put(secretBotInfo.user_id, secretBotInfo);
+            }
+            secretBotController.loadCommandsIfNeeded(encId);
             setMaxMessageId(0, Integer.MIN_VALUE);
             setMaxMessageId(1, Integer.MIN_VALUE);
             setMinMessageId(0, Integer.MAX_VALUE);
@@ -3182,6 +3189,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.dialogDeleted)
             .add(NotificationCenter.dialogsHidingChanged)
             .add(NotificationCenter.encryptedGroupUpdated)
+            .add(NotificationCenter.secretBotCommandsUpdated)
             .add(NotificationCenter.chatAvailableReactionsUpdated)
             .add(NotificationCenter.dialogsUnreadReactionsCounterChanged)
             .add(NotificationCenter.dialogsUnreadPollVotesCounterChanged)
@@ -4643,7 +4651,7 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem = menu.lazilyAddItem(call, R.drawable.call, themeDelegate);
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
-                if (userFull != null && userFull.phone_calls_available) {
+                if (userFull != null && userFull.phone_calls_available && !isSecretBot()) {
                     showAudioCallAsIcon = !inPreviewMode;
                     audioCallIconItem.setVisibility((SharedConfig.showCallButton || FakePasscodeUtils.isFakePasscodeActivated()) ? View.VISIBLE : View.GONE);
                 } else {
@@ -4791,7 +4799,7 @@ public class ChatActivity extends BaseFragment implements
             if (currentUser != null && chatMode != MODE_SAVED) {
                 headerItem.lazilyAddSubItem(call, R.drawable.msg_callback, LocaleController.getString(R.string.Call));
                 headerItem.lazilyAddSubItem(video_call, R.drawable.msg_videocall, LocaleController.getString(R.string.VideoCall));
-                if (userFull != null && userFull.phone_calls_available) {
+                if (userFull != null && userFull.phone_calls_available && !isSecretBot()) {
                     headerItem.showSubItem(call);
                     if (userFull.video_calls_available) {
                         headerItem.showSubItem(video_call);
@@ -18997,7 +19005,7 @@ public class ChatActivity extends BaseFragment implements
                     TLRPC.UserFull userInfo = getCurrentUserInfo();
                     if (showAudioCallAsIcon) {
                         headerItem.hideSubItem(call);
-                    } else if (userInfo != null && userInfo.phone_calls_available) {
+                    } else if (userInfo != null && userInfo.phone_calls_available && !isSecretBot()) {
                         headerItem.showSubItem(call, true);
                     }
                 }
@@ -23559,6 +23567,11 @@ public class ChatActivity extends BaseFragment implements
                     mentionContainer.getAdapter().setNeedBotContext(!chatActivityEnterView.isEditingMessage());
                 }
             }
+        } else if (id == NotificationCenter.secretBotCommandsUpdated) {
+            int encId = (Integer) args[0];
+            if (isEncryptedChat() && !isEncryptedGroup() && currentEncryptedChatSingle != null && currentEncryptedChatSingle.id == encId) {
+                applySecretBotInfo(true);
+            }
         } else if (id == NotificationCenter.messagesReadEncrypted) {
             int encId = (Integer) args[0];
             if (isCurrentEncryptedChatId(encId)) {
@@ -24760,8 +24773,9 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
-                    if (userInfo.phone_calls_available) {
+                    boolean canCall = userInfo.phone_calls_available && !isSecretBot();
+                    showAudioCallAsIcon = canCall && !inPreviewMode;
+                    if (canCall) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
                                 View item = audioCallIconItem.createView();
@@ -30584,7 +30598,7 @@ public class ChatActivity extends BaseFragment implements
         super.setInPreviewMode(value);
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
-            if (userFull != null && userFull.phone_calls_available) {
+            if (userFull != null && userFull.phone_calls_available && !isSecretBot()) {
                 showAudioCallAsIcon = !inPreviewMode;
                 audioCallIconItem.setVisibility((SharedConfig.showCallButton || FakePasscodeUtils.isFakePasscodeActivated()) ? View.VISIBLE : View.GONE);
             } else {
@@ -46419,6 +46433,61 @@ public class ChatActivity extends BaseFragment implements
 
     public boolean isEncryptedChat() {
         return currentEncryptedChatSingle != null || isEncryptedGroup();
+    }
+
+    public boolean isSecretBot() {
+        return isEncryptedChat() && !isEncryptedGroup() && currentEncryptedChatSingle != null
+                && SecretBotController.getInstance(currentAccount).isSecretBot(currentEncryptedChatSingle.id);
+    }
+
+    private void applySecretBotInfo(boolean animated) {
+        if (currentEncryptedChatSingle == null || currentUser == null) {
+            return;
+        }
+        botInfo.clear();
+        TL_bots.BotInfo secretBotInfo = SecretBotController.getInstance(currentAccount).buildBotInfo(currentEncryptedChatSingle.id, currentUser.id);
+        if (secretBotInfo != null) {
+            botInfo.put(secretBotInfo.user_id, secretBotInfo);
+        }
+        if (mentionContainer != null && mentionContainer.getAdapter() != null) {
+            mentionContainer.getAdapter().setBotInfo(botInfo);
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.setBotInfo(botInfo, animated);
+        }
+        if (avatarContainer != null) {
+            avatarContainer.updateSubtitle(animated);
+        }
+        updateSecretBotCallButtons();
+    }
+
+    private void updateSecretBotCallButtons() {
+        if (currentUser == null) {
+            return;
+        }
+        TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
+        boolean canCall = userFull != null && userFull.phone_calls_available && !isSecretBot();
+        showAudioCallAsIcon = canCall && !inPreviewMode;
+        if (audioCallIconItem != null) {
+            audioCallIconItem.setVisibility((showAudioCallAsIcon && (SharedConfig.showCallButton || FakePasscodeUtils.isFakePasscodeActivated())) ? View.VISIBLE : View.GONE);
+        }
+        if (headerItem != null) {
+            if (canCall) {
+                if (!showAudioCallAsIcon) {
+                    headerItem.showSubItem(call, true);
+                } else {
+                    headerItem.hideSubItem(call);
+                }
+                if (userFull.video_calls_available) {
+                    headerItem.showSubItem(video_call, true);
+                } else {
+                    headerItem.hideSubItem(video_call);
+                }
+            } else {
+                headerItem.hideSubItem(call);
+                headerItem.hideSubItem(video_call);
+            }
+        }
     }
 
     private void forEachCurrentEncryptedChat(boolean onlyInitialized, Consumer<TLRPC.EncryptedChat> action) {

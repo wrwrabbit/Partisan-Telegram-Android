@@ -16,6 +16,7 @@ import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.partisan.secretbots.SecretBotController;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupChatUpdateHandler;
 import org.telegram.messenger.partisan.secretgroups.action.EncryptedGroupAction;
 import org.telegram.messenger.partisan.settings.TesterSettings;
@@ -1505,6 +1506,7 @@ public class SecretChatHelper extends BaseController {
                     chat.mtproto_seq = Math.min(chat.mtproto_seq, chat.seq_in);
                 }
 
+                SecretBotController.getInstance(currentAccount).handleIncomingDecryptedLayer(chat, holder.layer);
                 TLRPC.Message message = processDecryptedObject(chat, holder.file, holder.date, holder.layer.message, holder.new_key_used);
                 if (message != null) {
                     messages.add(message);
@@ -1712,6 +1714,7 @@ public class SecretChatHelper extends BaseController {
                     chat.seq_in = layer.out_seq_no;
                     chat.in_seq_no = layer.in_seq_no;
                     getMessagesStorage().updateEncryptedChatSeq(chat, true);
+                    SecretBotController.getInstance(currentAccount).handleIncomingDecryptedLayer(chat, layer);
                     object = layer.message;
                 } else if (!(object instanceof TLRPC.TL_decryptedMessageService && ((TLRPC.TL_decryptedMessageService) object).action instanceof TLRPC.TL_decryptedMessageActionNotifyLayer)) {
                     return null;

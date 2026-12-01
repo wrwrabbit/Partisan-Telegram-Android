@@ -1247,6 +1247,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     newStatus = LocaleController.formatPluralStringComma("BotUsers", user.bot_active_users, ',');
                 } else if (user.bot) {
                     newStatus = UserObject.getBotStatus(user);
+                } else if (parentFragment.isSecretBot()) {
+                    newStatus = getString(R.string.Bot);
                 } else {
                     isOnline[0] = false;
                     newStatus = LocaleController.formatUserStatus(currentAccount, user, isOnline, allowShorterStatus ? statusMadeShorter : null);

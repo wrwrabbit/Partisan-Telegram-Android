@@ -6,7 +6,7 @@ import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.FileLog;
 
 public class PartisanDatabaseMigrationHelper {
-    private static final int LAST_PARTISAN_DB_VERSION = 6;
+    private static final int LAST_PARTISAN_DB_VERSION = 7;
 
     private final SQLiteDatabase database;
     private int currentVersion = 0;
@@ -100,6 +100,14 @@ public class PartisanDatabaseMigrationHelper {
 
         if (currentVersion == 5) {
             database.executeFast("CREATE TABLE drafts(key TEXT PRIMARY KEY, data BLOB)").stepThis().dispose();
+
+            increaseVersion();
+        }
+
+        if (currentVersion == 6) {
+            database.executeFast("CREATE TABLE IF NOT EXISTS secret_bot_commands(encrypted_chat_id INTEGER, position INTEGER, command TEXT, description TEXT, " +
+                    "PRIMARY KEY(encrypted_chat_id, position), " +
+                    "FOREIGN KEY (encrypted_chat_id) REFERENCES enc_chats(uid) ON DELETE CASCADE)").stepThis().dispose();
 
             increaseVersion();
         }
