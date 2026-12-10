@@ -14531,7 +14531,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean isForwardVerified() {
-        return currentForwardChannel != null ? currentForwardChannel.verified : currentForwardUser != null && currentForwardUser.verified;
+        return currentForwardChannel != null ? currentForwardChannel.isVerified() : currentForwardUser != null && currentForwardUser.isVerified();
     }
 
     private ColoredImageSpan getForwardVerifiedSpan() {

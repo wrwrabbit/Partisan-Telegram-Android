@@ -425,15 +425,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (viewPager.isManualScrolling() || viewPager.isTouch()) {
                 return;
             }
-            if (viewPager.getCurrentPosition() == POSITION_CONTACTS) {
+            if (viewPager.getCurrentPosition() == positionNewsOrContacts()) {
                 final BaseFragment fragment = getCurrentVisibleFragment();
                 if (fragment instanceof TabFragmentDelegate) {
                     ((TabFragmentDelegate) fragment).onParentScrollToTop();
                 }
                 return;
             }
-            selectTab(POSITION_CONTACTS, true);
-            viewPager.scrollToPosition(POSITION_CONTACTS);
+            selectTab(positionNewsOrContacts(), true);
+            viewPager.scrollToPosition(positionNewsOrContacts());
         });
         tabsView.addView(tabSavedChannels, 2);
         checkUi_savedChannelsTabVisible(SharedConfig.showSavedChannels && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.getOrDefault() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated(), false);
@@ -982,7 +982,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tab.setSelected(indexToPosition(a) == position, animated);
         }
         if (tabSavedChannels != null) {
-            tabSavedChannels.setSelected(position == POSITION_CONTACTS, animated);
+            tabSavedChannels.setSelected(position == positionNewsOrContacts(), animated);
         }
     }
 
@@ -993,7 +993,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabs[index].setGestureSelectedOverride(visibility, allow);
         }
         if (tabSavedChannels != null) {
-            final float visibility = Math.max(0, 1f - Math.abs(POSITION_CONTACTS - animatedPosition));
+            final float visibility = Math.max(0, 1f - Math.abs(positionNewsOrContacts() - animatedPosition));
             tabSavedChannels.setGestureSelectedOverride(visibility, allow);
         }
         tabsView.invalidate();
@@ -1149,12 +1149,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (id == NotificationCenter.savedChannelsButtonStateChanged) {
             final boolean savedChannelsTabVisible = SharedConfig.showSavedChannels && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.getOrDefault() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated();
             checkUi_savedChannelsTabVisible(savedChannelsTabVisible, true);
-            if (viewPager != null && viewPager.getCurrentPosition() == POSITION_CONTACTS) {
-                viewPager.scrollToPosition(POSITION_CHATS);
-                selectTab(POSITION_CHATS, true);
+            if (viewPager != null && viewPager.getCurrentPosition() == positionNewsOrContacts()) {
+                viewPager.scrollToPosition(positionChats());
+                selectTab(positionChats(), true);
                 dropContactsFragmentAfterPageScroll = true;
             } else {
-                dropFragmentAtPosition(POSITION_CONTACTS);
+                dropFragmentAtPosition(positionNewsOrContacts());
             }
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {

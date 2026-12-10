@@ -3437,7 +3437,7 @@ public class ChatActivity extends BaseFragment implements
             clearOnLoadAndScrollMessageId = -1;
             return;
         }
-        if (forwardEndReached[0] && chatLayoutManager.findFirstVisibleItemPosition() == 0) {
+        if (forwardEndReachedForAll(0) && chatLayoutManager.findFirstVisibleItemPosition() == 0) {
             clearOnLoadAndScrollMessageId = -1;
             return;
         }
@@ -21157,7 +21157,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSpamMarkedDialog() {
-        return currentUser != null && currentEncryptedChat == null && chatMode == 0 && getMessagesController().isDialogSpam(currentUser.id);
+        return currentUser != null && !isEncryptedChat() && chatMode == 0 && getMessagesController().isDialogSpam(currentUser.id);
     }
 
     public void updateTitle(boolean animated) {
@@ -23218,7 +23218,7 @@ public class ChatActivity extends BaseFragment implements
             createUnreadMessageAfterId = 0;
         }
 
-        final boolean waitForMoreMessages = isCache && load_type != 1 && messages.isEmpty() && !endReached[0] && mergeDialogId == 0 && currentEncryptedChat == null && !chatAdapter.isFiltered;
+        final boolean waitForMoreMessages = isCache && load_type != 1 && messages.isEmpty() && !getEndReached(did, 0) && mergeDialogId == 0 && !isEncryptedChat() && !chatAdapter.isFiltered;
         if (load_type == 1) {
             if (!chatWasReset && messArr.size() != count && (!isCache || isEncryptedChat() || getForwardEndReached(did, loadIndex))) {
                 setForwardEndReached(loadIndex, true, did);
@@ -23507,7 +23507,7 @@ public class ChatActivity extends BaseFragment implements
         if (waitForMoreMessages && !loading) {
             loading = true;
             waitingForLoad.add(lastLoadIndex);
-            getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, 0, 0, load_type == 2 && !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+            getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, 0, 0, load_type == 2 && !getCacheEndReached(dialog_id, 0), getMinDate(dialog_id, 0), classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
         }
         checkScrollForLoad(false);
 
@@ -28162,7 +28162,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void setupNewsPreview() {
         final MessageObject source = newsPreviewMessage;
-        if (source == null || source.messageOwner == null || reversed || currentEncryptedChat != null || mergeDialogId != 0 || forceHistoryEmpty || startLoadFromDate != 0) {
+        if (source == null || source.messageOwner == null || reversed || isEncryptedChat() || mergeDialogId != 0 || forceHistoryEmpty || startLoadFromDate != 0) {
             return;
         }
         if (source.getDialogId() != dialog_id || source.getId() != startLoadFromMessageId || source.type < 0 || source.hasValidGroupId() || !messages.isEmpty()) {

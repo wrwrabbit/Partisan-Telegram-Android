@@ -17811,7 +17811,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.hideActionMode();
         final ItemOptions options = ItemOptions.makeOptions(sizeNotifierLayout != null ? sizeNotifierLayout : this, resourcesProvider, emojiButton, false, false, true);
         options.setMaxHeight(dp(280));
-        ChatActivity.fillActionModeMenu(new MenuToItemOptions(options, messageEditText), parentFragment.getCurrentEncryptedChat(), true, true);
+        ChatActivity.fillActionModeMenu(new MenuToItemOptions(options, messageEditText), parentFragment.getCurrentEncryptedChatSingle(), true, true);
         options.forceTop(true);
         options.setOnDismiss(() -> {
             if (formatOptions == options) {

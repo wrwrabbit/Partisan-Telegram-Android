@@ -249,7 +249,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     }
 
     private boolean isBlocked() {
-        return getMessagesController().blockePeers.indexOfKey(userId) >= 0 || userFull != null && userFull.blocked;
+        return getMessagesController().getFilteredBlockedPeers().indexOfKey(userId) >= 0 || userFull != null && userFull.blocked;
     }
 
     private void onMenu(int id) {

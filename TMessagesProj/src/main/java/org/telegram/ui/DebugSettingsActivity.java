@@ -335,7 +335,7 @@ public class DebugSettingsActivity extends UniversalFragment {
                 break;
             }
             case ID_CLEAN_APP_UPDATE:
-                SharedConfig.pendingAppUpdate = null;
+                SharedConfig.pendingPtgAppUpdate = null;
                 SharedConfig.saveConfig();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
                 break;

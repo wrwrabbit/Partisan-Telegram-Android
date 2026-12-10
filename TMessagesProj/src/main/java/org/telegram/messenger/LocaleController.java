@@ -1215,6 +1215,10 @@ public class LocaleController {
         return getLocaleFileStrings(file, false, false, true, null);
     }
 
+    private HashMap<String, String> getLocaleFileStrings(File file, boolean preserveEscapes, boolean nullOnError, boolean setReloadFlag) {
+        return getLocaleFileStrings(file, preserveEscapes, nullOnError, setReloadFlag, null);
+    }
+
     // on a parse error returns the strings read so far, or null with nullOnError, so a partial file
     // is never merged or saved over a good one; setReloadFlag is false off the UI thread
     private HashMap<String, String> getLocaleFileStrings(File file, boolean preserveEscapes, boolean nullOnError, boolean setReloadFlag, String assetPath) {
@@ -4615,7 +4619,7 @@ public class LocaleController {
     }
 
     private HashMap<String, String> getPartisanLocalizationValues(String languageCode) {
-        return getLocaleFileStrings(null, false, "strings/strings_" + languageCode + ".xml");
+        return getLocaleFileStrings(null, false, false, false, "strings/strings_" + languageCode + ".xml");
     }
 
     public String getLanguageOverride() {
