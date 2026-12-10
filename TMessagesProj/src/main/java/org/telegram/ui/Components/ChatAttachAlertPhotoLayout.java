@@ -3380,7 +3380,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && voiceChangedLabel != null) {
             MarginLayoutParams params = (MarginLayoutParams) voiceChangedLabel.getLayoutParams();
-            params.topMargin = (getRootWindowInsets() == null ? dp(16)  : getRootWindowInsets().getSystemWindowInsetTop() + dp(2));
+            params.topMargin = parentAlert.getSafeInsetTop() + dp(2);
             params.topMargin += recordTime.getPaddingTop()
                     + (int)recordTime.getPaint().getTextSize()
                     + recordTime.getPaddingBottom()

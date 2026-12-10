@@ -549,7 +549,7 @@ void initWebRTC(JNIEnv *env) {
 }
 
 extern "C"
-JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGroupNativeInstance(JNIEnv *env, jclass clazz, jobject instanceObj, jstring logFilePath, jboolean highQuality, jlong videoCapturer, jboolean screencast, jboolean noiseSupression, jboolean conference, jint audioDeviceMode, jboolean referenceEngine, jstring opusDnnWeightsPath, jint dredFixedPacketLossPercent, jboolean dredReceiveEnabled) {
+JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGroupNativeInstance(JNIEnv *env, jclass clazz, jobject instanceObj, jstring logFilePath, jboolean highQuality, jlong videoCapturer, jboolean screencast, jboolean noiseSupression, jboolean conference, jint audioDeviceMode, jint account, jboolean referenceEngine, jstring opusDnnWeightsPath, jint dredFixedPacketLossPercent, jboolean dredReceiveEnabled) {
     initWebRTC(env);
 
     std::shared_ptr<VideoCaptureInterface> videoCapture;
@@ -688,7 +688,7 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGrou
     };
     // a screencast's audio is the app audio it is handed (addExternalAudioSamples), tgcalls records it itself
     if (!screencast) {
-        auto factory = tgvoip::CreateCallAudioDeviceModuleFactory(audioDeviceMode);
+        auto factory = tgvoip::CreateCallAudioDeviceModuleFactory(audioDeviceMode, account);
         if (referenceEngine) {
             // the reference engine hands no playout frames to onPlayoutFrame, and the broadcast listener's audio is
             // rendered over the call's playout there: observe the module itself
@@ -992,6 +992,7 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeNati
     jlong videoCapturer,
     jfloat aspectRatio,
     jint audioDeviceMode,
+    jint account,
     jstring opusDnnWeightsPath
 ) {
     initWebRTC(env);
@@ -1091,7 +1092,7 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeNati
             },
     };
     descriptor.version = v;
-    descriptor.createAudioDeviceModule = tgvoip::CreateCallAudioDeviceModuleFactory(audioDeviceMode);
+    descriptor.createAudioDeviceModule = tgvoip::CreateCallAudioDeviceModuleFactory(audioDeviceMode, account);
     // Opus DRED (InstanceV2ReferenceImpl only), unless the call's custom parameters say "audio_dred": false
     descriptor.opusDnnWeights = loadOpusDnnWeights(env, opusDnnWeightsPath);
 

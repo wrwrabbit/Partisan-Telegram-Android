@@ -145,6 +145,7 @@ final class RoundVideoCameraController {
     private static final long FIRST_FRAME_TIMEOUT_MS = 2_000L;
 
     private final Context context;
+    private final int account;
     private final CameraManager cameraManager;
     private final TextureView previewView;
     private final RoundVideoSession.OutputResolution outputResolution;
@@ -314,6 +315,7 @@ final class RoundVideoCameraController {
 
     RoundVideoCameraController(
             @NonNull Context context,
+            int account,
             @NonNull TextureView previewView,
             @NonNull RoundVideoSession.OutputResolution outputResolution,
             int videoBitrate,
@@ -324,6 +326,7 @@ final class RoundVideoCameraController {
             @NonNull Callback callback
     ) {
         this.context = context.getApplicationContext();
+        this.account = account;
         this.cameraManager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
         this.previewView = previewView;
         this.outputResolution = outputResolution;
@@ -411,6 +414,7 @@ final class RoundVideoCameraController {
             active = false;
             cancelCommonStartWait();
             if (recorder != null) {
+                recorder.drainVoiceChangerBeforeStop();
                 long stopPresentationTimeUs = recorder.requestStop();
                 if (glProcessor != null && stopPresentationTimeUs != Long.MAX_VALUE) {
                     glProcessor.stopRecordingAt(stopPresentationTimeUs);
@@ -430,6 +434,10 @@ final class RoundVideoCameraController {
     void release() {
         released = true;
         active = false;
+        RoundVideoCodecRecorder currentRecorder = recorder;
+        if (currentRecorder != null) {
+            currentRecorder.abortVoiceChangerDrain();
+        }
         previewView.setSurfaceTextureListener(null);
         previewView.removeOnLayoutChangeListener(layoutChangeListener);
         Handler handler = cameraHandler;
@@ -769,6 +777,7 @@ final class RoundVideoCameraController {
         // can change the SPS, which cannot be appended to the same MP4 track.
         recorder = new RoundVideoCodecRecorder(
                 writer,
+                account,
                 timelineOffsetUs,
                 outputSize,
                 videoBitrate,

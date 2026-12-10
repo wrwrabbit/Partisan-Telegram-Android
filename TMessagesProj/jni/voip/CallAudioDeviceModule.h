@@ -18,6 +18,7 @@ namespace tgvoip {
 enum class CallAudioDeviceMode : int {
     // WebRTC sdk JavaAudioDeviceModule, built in Java by CallAudioDevice.createJavaModule().
     Java = 1,
+    JavaOnly = 100,
     // WebRTC sdk OpenSL ES ADM.
     OpenSLES = 2,
 };
@@ -29,7 +30,7 @@ void InitCallAudioDevice(JNIEnv *env);
 
 // The factory for tgcalls' Descriptor/GroupInstanceDescriptor::createAudioDeviceModule. tgcalls has no ADM of its own
 // on Android, so every call needs one; a module that cannot be created falls back to the other one.
-AudioDeviceModuleFactory CreateCallAudioDeviceModuleFactory(int mode);
+AudioDeviceModuleFactory CreateCallAudioDeviceModuleFactory(int mode, int account);
 
 } // namespace tgvoip
 

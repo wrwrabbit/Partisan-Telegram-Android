@@ -316,7 +316,8 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
                     });
                 },
                 false,
-                CallAudioDevice.getMediaMode(),
+                outgoing ? CallAudioDevice.getMediaModeWithVoiceChangeIfNeeded(currentAccount) : CallAudioDevice.getMediaMode(),
+                currentAccount,
                 GroupCallEngine.isReference(currentAccount),
                 OpusDred.GroupSettings.NONE
         );

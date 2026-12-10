@@ -129,13 +129,13 @@ webrtc::scoped_refptr<webrtc::AudioDeviceModule> WrapSdkModule(webrtc::scoped_re
 jclass callAudioDeviceClass = nullptr;
 jmethodID createJavaModuleMethod = nullptr;
 
-webrtc::scoped_refptr<webrtc::AudioDeviceModule> CreateJavaModule(const webrtc::Environment &env) {
+webrtc::scoped_refptr<webrtc::AudioDeviceModule> CreateJavaModule(const webrtc::Environment &env, int mode, int account) {
     if (!callAudioDeviceClass || !createJavaModuleMethod) {
         return nullptr;
     }
     JNIEnv *jni = webrtc::AttachCurrentThreadIfNeeded();
     // JavaAudioDeviceModule.getNative(webrtcEnvRef) reads the environment during the call only
-    const jlong pointer = jni->CallStaticLongMethod(callAudioDeviceClass, createJavaModuleMethod, (jlong) &env);
+    const jlong pointer = jni->CallStaticLongMethod(callAudioDeviceClass, createJavaModuleMethod, (jlong) &env, (jint) mode, (jint) account);
     if (jni->ExceptionCheck()) {
         jni->ExceptionDescribe();
         jni->ExceptionClear();
@@ -166,7 +166,7 @@ void InitCallAudioDevice(JNIEnv *env) {
         DEBUG_E("CallAudioDevice: class not found");
         return;
     }
-    createJavaModuleMethod = env->GetStaticMethodID(localClass, "createJavaModule", "(J)J");
+    createJavaModuleMethod = env->GetStaticMethodID(localClass, "createJavaModule", "(JII)J");
     if (!createJavaModuleMethod) {
         env->ExceptionClear();
         env->DeleteLocalRef(localClass);
@@ -177,15 +177,17 @@ void InitCallAudioDevice(JNIEnv *env) {
     env->DeleteLocalRef(localClass);
 }
 
-AudioDeviceModuleFactory CreateCallAudioDeviceModuleFactory(int mode) {
+AudioDeviceModuleFactory CreateCallAudioDeviceModuleFactory(int mode, int account) {
     // tgcalls creates no ADM of its own on Android since WebRTC M159: every call's one comes from here
-    return [mode](webrtc::TaskQueueFactory *taskQueueFactory) -> webrtc::scoped_refptr<webrtc::AudioDeviceModule> {
+    return [mode, account](webrtc::TaskQueueFactory *taskQueueFactory) -> webrtc::scoped_refptr<webrtc::AudioDeviceModule> {
         // the modules take what they need from the environment; the task queue factory belongs to the call
         const webrtc::Environment env = webrtc::CreateEnvironment(taskQueueFactory);
         const bool openSLESFirst = static_cast<CallAudioDeviceMode>(mode) == CallAudioDeviceMode::OpenSLES;
-        for (int attempt = 0; attempt < 2; attempt++) {
-            const bool openSLES = openSLESFirst == (attempt == 0);
-            webrtc::scoped_refptr<webrtc::AudioDeviceModule> result = WrapSdkModule(openSLES ? CreateOpenSLESModule(env) : CreateJavaModule(env));
+        const bool javaOnly = static_cast<CallAudioDeviceMode>(mode) == CallAudioDeviceMode::JavaOnly;
+        const int attempts = javaOnly ? 1 : 2;
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            const bool openSLES = !javaOnly && (openSLESFirst == (attempt == 0));
+            webrtc::scoped_refptr<webrtc::AudioDeviceModule> result = WrapSdkModule(openSLES ? CreateOpenSLESModule(env) : CreateJavaModule(env, mode, account));
             DEBUG_D("CallAudioDevice: %s ADM %s", openSLES ? "opensles" : "java", result ? "created" : "failed");
             if (result) {
                 return result;

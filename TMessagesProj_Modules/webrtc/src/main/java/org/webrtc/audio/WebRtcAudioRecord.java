@@ -105,6 +105,7 @@ class WebRtcAudioRecord {
   private final @Nullable AudioRecordErrorCallback errorCallback;
   private final @Nullable AudioRecordStateCallback stateCallback;
   private final @Nullable SamplesReadyCallback audioSamplesReadyCallback;
+  private final @Nullable JavaAudioDeviceModule.AudioRecordSamplesProcessor samplesProcessor;
   private final boolean isAcousticEchoCancelerSupported;
   private final boolean isNoiseSuppressorSupported;
   private final ThreadUtils.ThreadChecker threadChecker = new ThreadUtils.ThreadChecker();
@@ -141,6 +142,8 @@ class WebRtcAudioRecord {
           if (microphoneMute) {
             byteBuffer.clear();
             byteBuffer.put(emptyBytes);
+          } else if (samplesProcessor != null) {
+            samplesProcessor.onAudioSamples(byteBuffer, bytesRead);
           }
           // It's possible we've been shut down during the read, and stopRecording() tried and
           // failed to join this thread. To be a bit safer, try to avoid calling any native methods
@@ -208,6 +211,18 @@ class WebRtcAudioRecord {
       @Nullable AudioRecordStateCallback stateCallback,
       @Nullable SamplesReadyCallback audioSamplesReadyCallback,
       boolean isAcousticEchoCancelerSupported, boolean isNoiseSuppressorSupported) {
+    this(context, scheduler, audioManager, audioSource, audioFormat, errorCallback, stateCallback,
+        audioSamplesReadyCallback, null, isAcousticEchoCancelerSupported,
+        isNoiseSuppressorSupported);
+  }
+
+  public WebRtcAudioRecord(Context context, ScheduledExecutorService scheduler,
+      AudioManager audioManager, int audioSource, int audioFormat,
+      @Nullable AudioRecordErrorCallback errorCallback,
+      @Nullable AudioRecordStateCallback stateCallback,
+      @Nullable SamplesReadyCallback audioSamplesReadyCallback,
+      @Nullable JavaAudioDeviceModule.AudioRecordSamplesProcessor samplesProcessor,
+      boolean isAcousticEchoCancelerSupported, boolean isNoiseSuppressorSupported) {
     threadChecker.detachThread();
     if (isAcousticEchoCancelerSupported && !WebRtcAudioEffects.isAcousticEchoCancelerSupported()) {
       throw new IllegalArgumentException("HW AEC not supported");
@@ -223,6 +238,7 @@ class WebRtcAudioRecord {
     this.errorCallback = errorCallback;
     this.stateCallback = stateCallback;
     this.audioSamplesReadyCallback = audioSamplesReadyCallback;
+    this.samplesProcessor = samplesProcessor;
     this.isAcousticEchoCancelerSupported = isAcousticEchoCancelerSupported;
     this.isNoiseSuppressorSupported = isNoiseSuppressorSupported;
     Logging.d(TAG, "ctor" + WebRtcAudioUtils.getThreadInfo());
@@ -412,6 +428,9 @@ class WebRtcAudioRecord {
               + audioRecord.getRecordingState());
       return false;
     }
+    if (samplesProcessor != null) {
+      samplesProcessor.onStartRecording(audioRecord.getSampleRate());
+    }
     audioThread = new AudioRecordThread("AudioRecordJavaThread");
     audioThread.start();
     scheduleLogRecordingConfigurationsTask(audioRecord);
@@ -436,6 +455,9 @@ class WebRtcAudioRecord {
       WebRtcAudioUtils.logAudioState(TAG, context, audioManager);
     }
     audioThread = null;
+    if (samplesProcessor != null) {
+      samplesProcessor.onStopRecording();
+    }
     effects.release();
     releaseAudioResources();
     return true;

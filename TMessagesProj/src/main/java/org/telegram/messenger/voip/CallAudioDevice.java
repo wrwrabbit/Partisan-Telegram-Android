@@ -34,6 +34,7 @@ public final class CallAudioDevice {
 
     // the values must match CallAudioDeviceModule.h
     public static final int MODE_JAVA = 1;
+    public static final int MODE_JAVA_ONLY = 100;
     public static final int MODE_OPENSLES = 2;
 
     // AppGlobalConfig.callAudioDevice values; "auto" takes OpenSL ES on devices with low-latency audio, any other
@@ -59,6 +60,9 @@ public final class CallAudioDevice {
 
     /** The ADM for a new call of this account. */
     public static int getMode(int account) {
+        if (org.telegram.messenger.partisan.voicechange.VoiceChangerUtils.needChangeVoice(account, org.telegram.messenger.partisan.voicechange.VoiceChangeType.CALL)) {
+            return prepare(MODE_JAVA_ONLY);
+        }
         final String name = getModeName(account);
         final int mode;
         if (NAME_OPENSLES.equals(name)) {
@@ -76,6 +80,13 @@ public final class CallAudioDevice {
 
     /** The ADM for media playout (live stories, RTMP streams), whatever the config says. */
     public static int getMediaMode() {
+        return prepare(MODE_JAVA);
+    }
+
+    public static int getMediaModeWithVoiceChangeIfNeeded(int account) {
+        if (org.telegram.messenger.partisan.voicechange.VoiceChangerUtils.needChangeVoice(account, org.telegram.messenger.partisan.voicechange.VoiceChangeType.CALL)) {
+            return prepare(MODE_JAVA_ONLY);
+        }
         return prepare(MODE_JAVA);
     }
 
@@ -156,13 +167,13 @@ public final class CallAudioDevice {
      *     (the module copies what it needs from it)
      */
     @Keep
-    static long createJavaModule(long webrtcEnvRef) {
+    static long createJavaModule(long webrtcEnvRef, int mode, int account) {
         if (webrtcEnvRef == 0) {
             return 0;
         }
         try {
             final boolean effects = !SharedConfig.disableVoiceAudioEffects;
-            final JavaAudioDeviceModule module = JavaAudioDeviceModule.builder(ApplicationLoader.applicationContext)
+            final JavaAudioDeviceModule.Builder builder = JavaAudioDeviceModule.builder(ApplicationLoader.applicationContext)
                 .setUseHardwareAcousticEchoCanceler(effects && JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
                 .setUseHardwareNoiseSuppressor(effects && JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
                 .setAudioAttributes(new AudioAttributes.Builder()
@@ -206,8 +217,21 @@ public final class CallAudioDevice {
                     public void onWebRtcAudioTrackError(String errorMessage) {
                         FileLog.e("CallAudioDevice track: " + errorMessage);
                     }
-                })
-                .createAudioDeviceModule();
+                });
+            if (mode == MODE_JAVA_ONLY) {
+                if (account < 0) {
+                    return 0;
+                }
+                final android.media.AudioManager audioManager = (android.media.AudioManager) ApplicationLoader.applicationContext.getSystemService(Context.AUDIO_SERVICE);
+                final String sampleRateString = audioManager != null ? audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE) : null;
+                final int defaultSampleRate = sampleRateString == null ? 16000 : Integer.parseInt(sampleRateString);
+                final int nativeOutputSampleRate = android.media.AudioTrack.getNativeOutputSampleRate(android.media.AudioManager.STREAM_VOICE_CALL);
+                if (nativeOutputSampleRate > defaultSampleRate) {
+                    builder.setSampleRate(nativeOutputSampleRate);
+                }
+                builder.setAudioRecordSamplesProcessor(new org.telegram.messenger.partisan.voicechange.CallVoiceChangerProcessor(account));
+            }
+            final JavaAudioDeviceModule module = builder.createAudioDeviceModule();
             module.setSpeakerMute(speakerMuted);
             final long pointer = module.getNative(webrtcEnvRef);
             if (pointer == 0) {

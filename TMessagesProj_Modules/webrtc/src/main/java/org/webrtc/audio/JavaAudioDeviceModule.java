@@ -43,6 +43,7 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
     private AudioTrackErrorCallback audioTrackErrorCallback;
     private AudioRecordErrorCallback audioRecordErrorCallback;
     private SamplesReadyCallback samplesReadyCallback;
+    private AudioRecordSamplesProcessor audioRecordSamplesProcessor;
     private AudioTrackStateCallback audioTrackStateCallback;
     private AudioRecordStateCallback audioRecordStateCallback;
     private boolean useHardwareAcousticEchoCanceler = isBuiltInAcousticEchoCancelerSupported();
@@ -138,6 +139,11 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
      */
     public Builder setSamplesReadyCallback(SamplesReadyCallback samplesReadyCallback) {
       this.samplesReadyCallback = samplesReadyCallback;
+      return this;
+    }
+
+    public Builder setAudioRecordSamplesProcessor(AudioRecordSamplesProcessor audioRecordSamplesProcessor) {
+      this.audioRecordSamplesProcessor = audioRecordSamplesProcessor;
       return this;
     }
 
@@ -256,7 +262,7 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
       }
       final WebRtcAudioRecord audioInput = new WebRtcAudioRecord(context, executor, audioManager,
           audioSource, audioFormat, audioRecordErrorCallback, audioRecordStateCallback,
-          samplesReadyCallback, useHardwareAcousticEchoCanceler, useHardwareNoiseSuppressor);
+          samplesReadyCallback, audioRecordSamplesProcessor, useHardwareAcousticEchoCanceler, useHardwareNoiseSuppressor);
       final WebRtcAudioTrack audioOutput =
           new WebRtcAudioTrack(context, audioManager, audioAttributes, audioTrackErrorCallback,
               audioTrackStateCallback, useLowLatency, enableVolumeLogger);
@@ -324,6 +330,12 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
   /** Called when new audio samples are ready. This should only be set for debug purposes */
   public static interface SamplesReadyCallback {
     void onWebRtcAudioRecordSamplesReady(AudioSamples samples);
+  }
+
+  public interface AudioRecordSamplesProcessor {
+    void onStartRecording(int sampleRate);
+    void onAudioSamples(java.nio.ByteBuffer byteBuffer, int bytesRead);
+    void onStopRecording();
   }
 
   /* AudioTrack */

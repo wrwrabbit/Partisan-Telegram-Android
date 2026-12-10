@@ -181,10 +181,6 @@ public abstract class LivePlayer implements NotificationCenter.NotificationCente
         mySource = ssrc;
         joinInFlight = true;
 
-        if (outgoing) {
-            org.telegram.messenger.partisan.voicechange.VoiceChangerUtils.setPendingCallAccountNum(currentAccount);
-        }
-
         final TL_phone.joinGroupCall req = new TL_phone.joinGroupCall();
         req.muted = !outgoing;
         req.video_stopped = !outgoing;

@@ -212,6 +212,7 @@ public final class RoundVideoSession {
     public static final class Builder {
         private final Context context;
         private final TextureView previewView;
+        private int account = org.telegram.messenger.UserConfig.selectedAccount;
         private File outputDirectory;
         private CameraFacing initialFacing;
         private OutputResolution outputResolution;
@@ -229,6 +230,11 @@ public final class RoundVideoSession {
         public Builder(@NonNull Context context, @NonNull TextureView previewView) {
             this.context = context;
             this.previewView = previewView;
+        }
+
+        public @NonNull Builder setAccount(int account) {
+            this.account = account;
+            return this;
         }
 
         /** Sets the camera opened for the first recording segment. */
@@ -621,6 +627,7 @@ public final class RoundVideoSession {
                 + ", maxDurationMs=" + maximumDurationMs);
         cameraController = new RoundVideoCameraController(
                 this.context,
+                builder.account,
                 previewView,
                 outputResolution,
                 videoBitrate,

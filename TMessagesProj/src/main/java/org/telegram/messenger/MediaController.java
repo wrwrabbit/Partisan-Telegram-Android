@@ -1303,6 +1303,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     buffer.rewind();
                 }
                 if (len > 0) {
+                    buffer.limit(len);
                     VoiceLiveTap.feed(buffer, len, sampleRate, VoiceLiveTap.SOURCE_LEGACY); // [VOICE-LIVE] live transcript tap (no-op without a sink)
                     double sum = 0;
                     try {

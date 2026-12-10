@@ -37,6 +37,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
     private static final long WORKER_ABANDON_TIMEOUT_MS = 1000;
 
     private final RoundVideoMp4Writer writer;
+    private final int account;
     private final long timelineOffsetUs;
     private final int outputSize;
     private final int videoBitrate;
@@ -52,6 +53,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
     private MediaCodec videoCodec;
     private MediaCodec audioCodec;
     private AudioRecord audioRecord;
+    private volatile org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger voiceChanger;
     private Surface videoInputSurface;
     private Thread videoDrainThread;
     private Thread audioThread;
@@ -95,6 +97,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
 
     RoundVideoCodecRecorder(
             @NonNull RoundVideoMp4Writer writer,
+            int account,
             long timelineOffsetUs,
             int outputSize,
             int videoBitrate,
@@ -104,6 +107,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             @NonNull ErrorListener segmentRejectedListener
     ) {
         this.writer = writer;
+        this.account = account;
         this.timelineOffsetUs = timelineOffsetUs;
         this.outputSize = outputSize;
         this.videoBitrate = videoBitrate;
@@ -145,6 +149,10 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 throw new IllegalStateException("Unable to start AudioRecord");
             }
+            voiceChanger = org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger.createIfNeeded(
+                    account,
+                    audioRecord.getSampleRate()
+            );
             timeOriginNs = SystemClock.elapsedRealtimeNanos();
             this.audioReadyListener = audioReadyListener;
             this.videoReadyListener = videoReadyListener;
@@ -177,6 +185,28 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         submittedTimeNs[index] = submittedNs;
         submittedSequence = sequence + 1;
         notifyVideoReady();
+    }
+
+    void drainVoiceChangerBeforeStop() {
+        org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger changer = voiceChanger;
+        if (changer != null) {
+            changer.drainBeforeStop();
+        }
+    }
+
+    void abortVoiceChangerDrain() {
+        org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger changer = voiceChanger;
+        if (changer != null) {
+            changer.abortDrain();
+        }
+    }
+
+    private void stopVoiceChanger() {
+        org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger changer = voiceChanger;
+        voiceChanger = null;
+        if (changer != null) {
+            changer.stop();
+        }
     }
 
     void stop() {
@@ -385,6 +415,37 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             while (!outputEnded && !workersAbandoned) {
                 outputEnded = drainAudioOutput(info, inputEnded ? CODEC_TIMEOUT_US : 0);
                 if (outputEnded) break;
+                org.telegram.messenger.partisan.voicechange.RoundVideoVoiceChanger activeVoiceChanger = voiceChanger;
+                if (activeVoiceChanger != null && activeVoiceChanger.isDraining() && !stopping) {
+                    if (!activeVoiceChanger.prepareDrainedChunk(AUDIO_BYTES_PER_INPUT, AUDIO_BYTES_PER_FRAME)) {
+                        SystemClock.sleep(10);
+                        continue;
+                    }
+                    int index = audioCodec.dequeueInputBuffer(CODEC_TIMEOUT_US);
+                    if (index < 0) {
+                        continue;
+                    }
+                    ByteBuffer buffer = audioCodec.getInputBuffer(index);
+                    if (buffer == null) {
+                        audioCodec.queueInputBuffer(index, 0, 0, 0, 0);
+                        continue;
+                    }
+                    int alignedBytes = activeVoiceChanger.copyDrainedChunk(buffer, AUDIO_BYTES_PER_INPUT, AUDIO_BYTES_PER_FRAME);
+                    if (alignedBytes > 0) {
+                        int framesRead = alignedBytes / AUDIO_BYTES_PER_FRAME;
+                        if (audioBasePtsUs == Long.MIN_VALUE) {
+                            audioBasePtsUs = resolveAudioBasePtsUs(framesRead);
+                        }
+                        long ptsUs = audioBasePtsUs + framesToDurationUs(submittedFrames);
+                        audioCodec.queueInputBuffer(index, 0, alignedBytes, ptsUs, 0);
+                        submittedFrames += framesRead;
+                        notifyAudioReady();
+                    } else {
+                        long ptsUs = audioBasePtsUs == Long.MIN_VALUE ? 0 : audioBasePtsUs + framesToDurationUs(submittedFrames);
+                        audioCodec.queueInputBuffer(index, 0, 0, ptsUs, 0);
+                    }
+                    continue;
+                }
                 int index = audioCodec.dequeueInputBuffer(CODEC_TIMEOUT_US);
                 if (index < 0) continue;
                 if (stopping) {
@@ -403,6 +464,9 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                         buffer,
                         Math.min(buffer.remaining(), AUDIO_BYTES_PER_INPUT)
                 );
+                if (bytesRead > 0 && activeVoiceChanger != null) {
+                    activeVoiceChanger.processRecordedAudio(buffer, bytesRead);
+                }
                 if (bytesRead <= 0) {
                     if (bytesRead < 0) {
                         audioReadErrors++;
@@ -436,6 +500,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             if (!stopping) reportError(e);
             else diagnostics.error("audio capture failed while stopping", e);
         } finally {
+            stopVoiceChanger();
             onWorkerExited();
         }
     }
@@ -773,6 +838,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
     private void release() {
         prepared = false;
         started = false;
+        stopVoiceChanger();
         audioReadyListener = null;
         videoReadyListener = null;
         if (audioRecord != null) { audioRecord.release(); audioRecord = null; }

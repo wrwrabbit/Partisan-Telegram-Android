@@ -2429,9 +2429,6 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void needStartRecordVideo(int state, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
-            if (state == 0) {
-                discardInstantCameraView2IfVoiceChangeNeeded();
-            }
             checkInstantCameraView();
             if (instantCameraView != null) {
                 if (state == 0) {
@@ -47673,15 +47670,6 @@ public class ChatActivity extends BaseFragment implements
     private void finishHiddenChatFragment() {
         if (!finishing) {
             super.finishFragment(false);
-        }
-    }
-
-    private void discardInstantCameraView2IfVoiceChangeNeeded() {
-        if (instantCameraView instanceof InstantCameraView2
-                && VoiceChangerUtils.needChangeVoice(UserConfig.selectedAccount, VoiceChangeType.VIDEO_MESSAGE)) {
-            AndroidUtilities.removeFromParent(instantCameraView);
-            instantCameraView.destroy(false);
-            instantCameraView = null;
         }
     }
 
