@@ -73,6 +73,7 @@ public class DebugSettingsActivity extends UniversalFragment {
     private static final int ID_CHECK_APP_UPDATE = 10;
     private static final int ID_VOIP_AUDIO_EFFECTS = 11;
     private static final int ID_CLEAN_APP_UPDATE = 12;
+    private static final int ID_TESTER_SETTINGS_PASSWORD = 500;
     private static final int ID_RESET_SUGGESTIONS = 13;
     private static final int ID_CLEAR_WEBVIEW_CACHE = 14;
     private static final int ID_CLEAR_WEBVIEW_COOKIES = 15;
@@ -179,6 +180,9 @@ public class DebugSettingsActivity extends UniversalFragment {
         }
         if (BuildVars.DEBUG_PRIVATE_VERSION || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isBetaBuild()) {
             items.add(UItem.asButton(ID_CHECK_APP_UPDATE, getString(R.string.DebugMenuCheckAppUpdate)));
+        }
+        if (!org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated()) {
+            items.add(UItem.asButton(ID_TESTER_SETTINGS_PASSWORD, "Enter tester settings password"));
         }
         if (BuildVars.DEBUG_PRIVATE_VERSION) {
             items.add(UItem.asButton(ID_CLEAN_APP_UPDATE, "Clean app update"));
@@ -338,6 +342,9 @@ public class DebugSettingsActivity extends UniversalFragment {
                 SharedConfig.pendingPtgAppUpdate = null;
                 SharedConfig.saveConfig();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
+                break;
+            case ID_TESTER_SETTINGS_PASSWORD:
+                org.telegram.messenger.partisan.ui.TesterSettingsPasswordDialog.show(this);
                 break;
             case ID_RESET_SUGGESTIONS: {
                 Set<String> suggestions = getMessagesController().pendingSuggestions;

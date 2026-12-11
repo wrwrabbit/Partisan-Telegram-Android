@@ -712,7 +712,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             switchToAccount(account);
         } else {
             actionBarLayout.rebuildLogout();
-            if (AndroidUtilities.isTablet()) {
+            if (AndroidUtilities.isTablet() && layersActionBarLayout != null) {
                 layersActionBarLayout.rebuildLogout();
             }
         }

@@ -18,6 +18,7 @@ import org.telegram.tasks.TelegramStringsTask
  */
 abstract class TelegramAppExtension {
     abstract val apkName: Property<String>
+    abstract val releaseVersionCodeDigit: Property<Int>
 }
 
 class TelegramBuildAppPlugin : Plugin<Project> {
@@ -44,8 +45,12 @@ class TelegramBuildAppPlugin : Plugin<Project> {
 
         androidComponents.onVariants { variant ->
             val flavor = variant.productFlavors.single { it.first == "minApi" }.second
-            val abiVersionCode = ABI_VERSION_CODES[flavor]
-                ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+            val abiVersionCode = if (variant.buildType == "release" && telegramApp.releaseVersionCodeDigit.isPresent) {
+                telegramApp.releaseVersionCodeDigit.get()
+            } else {
+                ABI_VERSION_CODES[flavor]
+                    ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+            }
             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
                 .defaultConfig.versionCode
                 ?: error("defaultConfig.versionCode is not set in ${project.path}")

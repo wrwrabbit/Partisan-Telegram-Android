@@ -833,7 +833,7 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
         ttlRow = -1;
         ttlDivideRow = -1;
 
-        if (currentType == 0 && getMessagesController().config.qrLoginCamera.get()) {
+        if (currentType == 0 /*&& getMessagesController().config.qrLoginCamera.get()*/) { // Partisan: always allow QR login
             qrCodeRow = rowCount++;
             qrCodeDividerRow = rowCount++;
         }

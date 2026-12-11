@@ -180,6 +180,7 @@ android {
 // Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
 telegramApp {
     apkName = "app.apk"
+    releaseVersionCodeDigit = 1
 }
 
 apply plugin: 'com.google.gms.google-services'
