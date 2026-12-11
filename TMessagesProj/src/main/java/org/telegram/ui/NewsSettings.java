@@ -50,6 +50,14 @@ public class NewsSettings {
         return instances[account];
     }
 
+    public static void cleanup(int account) {
+        instances[account] = null;
+        MessagesController.getMainSettings(account).edit()
+                .remove(CACHE_KEY)
+                .remove(INTERESTS_KEY)
+                .apply();
+    }
+
     // the defaults until a server answer is cached: translation is off
     private boolean includeArchive = true;
     private final HashSet<Integer> folders = new HashSet<>();

@@ -294,6 +294,16 @@ public final class FeedReports {
      *  disk, sent at that user's next login (up to the hour). */
     public static void loggedOut(int account) {
         cancelSent(account, 0);
+        final String owner = owner(account);
+        if (owner != null) {
+            queue.postRunnable(() -> {
+                FeedTelemetry.Outbox outbox = outboxes.remove(owner);
+                if (outbox != null) {
+                    outbox.clear();
+                }
+                Env.clearStored(owner);
+            });
+        }
     }
 
     /** The account started: send what an earlier run left in its user's outbox. */
@@ -344,6 +354,28 @@ public final class FeedReports {
 
         private static SharedPreferences prefs() { return ApplicationLoader.applicationContext.getSharedPreferences("feed_events", Context.MODE_PRIVATE); }
 
+        private int getAccountNum() {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (owner.equals(owner(a))) {
+                    return a;
+                }
+            }
+            return -1;
+        }
+
+        private boolean shouldKeepInMemoryOnly() {
+            int account = getAccountNum();
+            return account < 0 || org.telegram.messenger.partisan.fileprotection.FileProtectionUtils.shouldKeepChatPrefsInMemoryOnly(account);
+        }
+
+        static void clearStored(String owner) {
+            String key = "outbox" + owner;
+            SharedPreferences p = prefs();
+            if (p.contains(key)) {
+                p.edit().remove(key).apply();
+            }
+        }
+
         @Override public void post(Runnable r, long delayMs) { queue.postRunnable(r, delayMs); }
         @Override public void cancel(Runnable r) { queue.cancelRunnable(r); }
         @Override public int wallSeconds() { // the age on the events' own clock: the user's slot's, else the selected one's
@@ -351,8 +383,20 @@ public final class FeedReports {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) if (owner.equals(owner(a))) account = a;
             return now(account);
         }
-        @Override public String load() { return prefs().getString("outbox" + owner, ""); }
-        @Override public void save(String data) { prefs().edit().putString("outbox" + owner, data).apply(); }
+        @Override public String load() {
+            if (shouldKeepInMemoryOnly()) {
+                clearStored(owner);
+                return "";
+            }
+            return prefs().getString("outbox" + owner, "");
+        }
+        @Override public void save(String data) {
+            if (shouldKeepInMemoryOnly()) {
+                clearStored(owner);
+                return;
+            }
+            prefs().edit().putString("outbox" + owner, data).apply();
+        }
         @Override public void log(String text) {}
 
         @Override public Runnable send(List<FeedTelemetry.Event> batch, FeedTelemetry.Outbox.Done done) {

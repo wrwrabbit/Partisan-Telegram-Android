@@ -673,6 +673,18 @@ public final class FeedTelemetry {
 
         public void resume() { schedule(0); }
 
+        public void clear() {
+            env.cancel(flush);
+            events.clear();
+            held = null;
+            refusals.clear();
+            timer = false;
+            cuttable = false;
+            sending = false;
+            failures = 0;
+            generation++;
+        }
+
         public int size() { return events.size(); }
 
         private void load() {

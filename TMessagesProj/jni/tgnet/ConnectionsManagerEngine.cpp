@@ -772,7 +772,8 @@ static const uint32_t ENGINE_TEMP_KEYS_VERSION = 2;
 
 void ConnectionsManager::engineLoadTemporaryKeys() {
     engine->temporaryKeysFile = new Config(instanceNum, "tgnet_engine.dat");
-    NativeByteBuffer *buffer = engine->temporaryKeysFile->readConfig();
+    bool wasEncrypted = false;
+    NativeByteBuffer *buffer = engine->temporaryKeysFile->readConfig(&wasEncrypted);
     if (buffer == nullptr) {
         return;
     }
@@ -816,6 +817,9 @@ void ConnectionsManager::engineLoadTemporaryKeys() {
         }
     }
     buffer->reuse();
+    if (wasEncrypted != (configEncryptionKeySet && configEncryptionEncryptOnWrite)) {
+        engineSaveTemporaryKeys();
+    }
     if (LOGS_ENABLED) DEBUG_D("account%d: engine loaded %d temporary keys", instanceNum, (int32_t) engine->temporaryKeys.size());
 }
 

@@ -1087,6 +1087,10 @@ public class MessagesStorage extends BaseController {
             // again if the value changes back.
             return;
         }
+        if (isUsingInMemoryDatabase()) {
+            buildDeferredIndexesOnWrapper();
+            return;
+        }
         for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
             final String name = DEFERRED_INDEXES[i][0];
             try {
@@ -1125,7 +1129,8 @@ public class MessagesStorage extends BaseController {
             SQLitePreparedStatement state = null;
             Thread watchdog = null;
             try {
-                builder = new SQLiteDatabase(cacheFile.getPath());
+                byte[] builderKey = FileProtectionDbEncryption.getKeySpecForEncryptedFileOrThrow(currentAccount, cacheFile);
+                builder = new SQLiteDatabase(cacheFile.getPath(), builderKey);
                 final int transactionState;
                 try {
                     // Nothing runs on the new connection yet, so interrupt() does nothing here. These calls also prove
@@ -12663,6 +12668,40 @@ public class MessagesStorage extends BaseController {
                 checkSQLException(e);
             }
         });
+    }
+
+    private void buildDeferredIndexesOnWrapper() {
+        for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
+            final String name = DEFERRED_INDEXES[i][0];
+            try {
+                if (isDeferredIndexDone(name)) {
+                    onDeferredIndexReady(name);
+                    continue;
+                }
+                if (deferredIndexAttempts >= DEFERRED_INDEX_MAX_ATTEMPTS) {
+                    return;
+                }
+                if (!canBuildDeferredIndex()) {
+                    scheduleDeferredIndexBuild(60000);
+                    return;
+                }
+                for (int a = 1; a < DEFERRED_INDEXES[i].length; a++) {
+                    database.executeFast(DEFERRED_INDEXES[i][a]).stepThis().dispose();
+                }
+                if (isDeferredIndexDone(name)) {
+                    onDeferredIndexReady(name);
+                } else {
+                    deferredIndexAttempts += 5;
+                    scheduleDeferredIndexBuild(Math.min(10 * 60000L, 30000L * deferredIndexAttempts));
+                    return;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+                deferredIndexAttempts += 5;
+                scheduleDeferredIndexBuild(Math.min(10 * 60000L, 30000L * deferredIndexAttempts));
+                return;
+            }
+        }
     }
 
     private void putUsersAndChatsInternal(List<TLRPC.User> users, List<TLRPC.Chat> chats, boolean withTransaction) {

@@ -4534,6 +4534,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getSavedMessagesController().cleanup();
         GramWallet.cleanup(currentAccount);
         org.telegram.ui.Wallet.GramWalletStaking.cleanup(currentAccount);
+        org.telegram.ui.NewsSettings.cleanup(currentAccount);
         if (storiesController != null) {
             storiesController.cleanup();
         }
@@ -8457,6 +8458,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (onlyHistory == 0) {
                 getMediaDataController().cleanDraft(did, 0, false);
+                getMediaDataController().removeAiChatStyle(did);
                 // a deleted chat keeps no spam mark: a new chat with the user starts unmarked
                 if (isDialogSpam(did)) {
                     notificationsPreferences.edit().remove("dialog_bar_spam" + did).apply();
@@ -14863,8 +14865,8 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             getConnectionsManager().cleanup(type == 2);
         }
-        getUserConfig().clearConfig();
         FeedReports.loggedOut(currentAccount);
+        getUserConfig().clearConfig();
         SharedPrefsHelper.cleanupAccount(currentAccount);
 
         boolean shouldHandle = true;

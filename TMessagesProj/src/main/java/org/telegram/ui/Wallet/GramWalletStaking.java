@@ -144,7 +144,11 @@ public class GramWalletStaking {
 
     public static void cleanup(int account) {
         final GramWalletStaking instance = instances[account];
-        if (instance != null) instance.reset();
+        if (instance != null) {
+            instance.reset();
+        } else {
+            ApplicationLoader.applicationContext.getSharedPreferences("wallet_staking_" + account, Context.MODE_PRIVATE).edit().clear().apply();
+        }
     }
 
     private void reset() {

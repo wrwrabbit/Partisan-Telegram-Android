@@ -54,6 +54,7 @@ import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.SQLite.SQLitePreparedStatementWrapper;
 import org.telegram.messenger.partisan.fileprotection.DraftsStorage;
+import org.telegram.messenger.partisan.fileprotection.FileProtectionUtils;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupUtils;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
@@ -7909,8 +7910,26 @@ public class MediaDataController extends BaseController {
 
     private final LongSparseArray<TL_aicompose.inputAiComposeStyle> aiChatStyles = new LongSparseArray<>();
     private SharedPreferences aiChatStylesPrefs;
+    private boolean aiChatStylesLoaded;
+
+    private void clearAiChatStylesPrefs() {
+        SharedPreferences prefs = aiChatStylesPrefs != null
+                ? aiChatStylesPrefs
+                : ApplicationLoader.applicationContext.getSharedPreferences("ai_chat_styles" + currentAccount, Activity.MODE_PRIVATE);
+        if (!prefs.getAll().isEmpty()) {
+            prefs.edit().clear().apply();
+        }
+        aiChatStylesPrefs = null;
+    }
 
     private SharedPreferences aiChatStylesPrefs() {
+        if (FileProtectionUtils.shouldKeepChatPrefsInMemoryOnly(currentAccount)) {
+            if (!aiChatStylesLoaded || aiChatStylesPrefs != null) {
+                clearAiChatStylesPrefs();
+                aiChatStylesLoaded = true;
+            }
+            return null;
+        }
         if (aiChatStylesPrefs == null) {
             aiChatStylesPrefs = ApplicationLoader.applicationContext.getSharedPreferences("ai_chat_styles" + currentAccount, Activity.MODE_PRIVATE);
             for (Map.Entry<String, ?> entry : aiChatStylesPrefs.getAll().entrySet()) {
@@ -7925,6 +7944,7 @@ public class MediaDataController extends BaseController {
                     FileLog.e(e);
                 }
             }
+            aiChatStylesLoaded = true;
         }
         return aiChatStylesPrefs;
     }
@@ -7945,26 +7965,36 @@ public class MediaDataController extends BaseController {
 
     /** Local state only (no request); posts aiChatStyleUpdated when it changed. */
     private void putAiChatStyle(long dialogId, TL_aicompose.inputAiComposeStyle style) {
-        aiChatStylesPrefs();
+        final SharedPreferences prefs = aiChatStylesPrefs();
         if (isEmptyAiChatStyle(style)) style = null;
         if (aiChatStylesEqual(aiChatStyles.get(dialogId), style)) return;
-        final SharedPreferences.Editor editor = aiChatStylesPrefs().edit();
+        final SharedPreferences.Editor editor = prefs != null ? prefs.edit() : null;
         if (style == null) {
             aiChatStyles.remove(dialogId);
-            editor.remove("" + dialogId);
+            if (editor != null) {
+                editor.remove("" + dialogId);
+            }
         } else {
             aiChatStyles.put(dialogId, style);
-            try {
-                final SerializedData data = new SerializedData(style.getObjectSize());
-                style.serializeToStream(data);
-                editor.putString("" + dialogId, Utilities.bytesToHex(data.toByteArray()));
-                data.cleanup();
-            } catch (Exception e) {
-                FileLog.e(e);
+            if (editor != null) {
+                try {
+                    final SerializedData data = new SerializedData(style.getObjectSize());
+                    style.serializeToStream(data);
+                    editor.putString("" + dialogId, Utilities.bytesToHex(data.toByteArray()));
+                    data.cleanup();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
             }
         }
-        editor.apply();
+        if (editor != null) {
+            editor.apply();
+        }
         getNotificationCenter().postNotificationName(NotificationCenter.aiChatStyleUpdated, dialogId);
+    }
+
+    public void removeAiChatStyle(long dialogId) {
+        putAiChatStyle(dialogId, null);
     }
 
     /** Saves the style on the server (null / empty = reset); local state changes at once and reverts on an error. */
@@ -8004,7 +8034,8 @@ public class MediaDataController extends BaseController {
 
     private void clearAiChatStyles() {
         aiChatStyles.clear();
-        aiChatStylesPrefs().edit().clear().apply();
+        aiChatStylesLoaded = false;
+        clearAiChatStylesPrefs();
     }
 
     private LongSparseArray<Integer> draftsFolderIds = new LongSparseArray<>();
@@ -8556,6 +8587,7 @@ public class MediaDataController extends BaseController {
         draftMessages.clear();
         draftsFolderIds.clear();
         draftsStorage.edit().clear().commit();
+        clearAiChatStyles();
         if (notify) {
             getMessagesController().sortDialogs(null);
             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);

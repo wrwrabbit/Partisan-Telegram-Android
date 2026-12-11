@@ -613,6 +613,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         if (localInstance != null) {
             localInstance.reset();
         }
+        ApplicationLoader.applicationContext.getSharedPreferences("gram_wallet_topups" + currentAccount, Activity.MODE_PRIVATE).edit().clear().apply();
     }
 
     public void reset() {
@@ -625,6 +626,8 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
             engineAddress = null;
         }
         if (nfts != null) nfts.clear();
+        topUpComments = null;
+        topUpGifts = null;
         cancel();
         stopPolling();
         listeningTokens.clear();
