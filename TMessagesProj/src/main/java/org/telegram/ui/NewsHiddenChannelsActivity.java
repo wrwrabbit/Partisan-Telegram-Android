@@ -38,6 +38,7 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
     private final ArrayList<Long> hidden = new ArrayList<>();
     /** all hidden channels (not only the search's) */
     private int count;
+    private int filteredCount;
     private String nextOffset = "";
     private boolean loading, endReached, loaded;
     private int requestId;
@@ -60,7 +61,11 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
     @Override
     public boolean onFragmentCreate() {
         // the device's copy shows until the server answers
-        hidden.addAll(NewsSettings.getHiddenChannels(currentAccount));
+        for (Long chatId : NewsSettings.getHiddenChannels(currentAccount)) {
+            if (!org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(-chatId, currentAccount)) {
+                hidden.add(chatId);
+            }
+        }
         count = hidden.size();
         // after a restart the channel may only be in the local database
         for (Long chatId : hidden) {
@@ -100,18 +105,31 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
             TL_feed.HiddenChannels result = (TL_feed.HiddenChannels) response;
             getMessagesController().putUsers(result.users, false);
             getMessagesController().putChats(result.chats, false);
-            if (first) hidden.clear();
+            if (first) {
+                hidden.clear();
+                filteredCount = 0;
+            }
             for (TL_feed.HiddenChannel item : result.items) {
                 long chatId = item.peer == null ? 0 : -DialogObject.getPeerDialogId(item.peer);
-                if (chatId > 0 && !hidden.contains(chatId)) hidden.add(chatId);
+                if (chatId > 0) {
+                    if (org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(-chatId, currentAccount)) {
+                        filteredCount++;
+                        continue;
+                    }
+                    if (!hidden.contains(chatId)) {
+                        hidden.add(chatId);
+                    }
+                }
             }
             nextOffset = result.next_offset;
             endReached = TextUtils.isEmpty(result.next_offset);
             loaded = true;
             if (q == null) {
-                count = result.count;
+                count = endReached ? hidden.size() : Math.max(hidden.size(), result.count - filteredCount);
                 // the whole list came: the device's copy follows it
-                if (first && endReached) NewsSettings.setHiddenChannels(currentAccount, hidden);
+                if (first && endReached && filteredCount == 0) {
+                    NewsSettings.setHiddenChannels(currentAccount, hidden);
+                }
             }
             if (listView != null) listView.adapter.update(true);
             updateSearchVisibility();
@@ -202,7 +220,12 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
             // leaving after the last unhide: no empty state flash
             if (!leavingEmpty && loaded) items.add(UItem.asButton(-1, getString(R.string.NewsSettingsHiddenEmpty)).setEnabled(false));
         } else {
-            for (Long chatId : hidden) items.add(ChannelRow.of(chatId, this::showRowMenu));
+            for (Long chatId : hidden) {
+                if (org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(-chatId, currentAccount)) {
+                    continue;
+                }
+                items.add(ChannelRow.of(chatId, this::showRowMenu));
+            }
             if (hidden.isEmpty() && loaded && !loading) items.add(UItem.asButton(-1, getString(R.string.NoResult)).setEnabled(false));
             if (!endReached && loaded) items.add(UItem.asFlicker(-2, org.telegram.ui.Components.FlickerLoadingView.USERS_TYPE));
         }

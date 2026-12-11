@@ -81,7 +81,10 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
         if (folders.isEmpty()) {
             // no folder holds a channel yet: all source folders are listed
             for (MessagesController.DialogFilter filter : getMessagesController().getDialogFilters()) {
-                if (NewsSettings.isSourceFolder(filter)) folders.add(filter);
+                if (NewsSettings.isSourceFolder(filter)
+                        && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideFolder(filter.id, currentAccount)) {
+                    folders.add(filter);
+                }
             }
         }
         // the server's filter_ids; none means every channel: every folder ticked
@@ -125,15 +128,31 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
 
     private void loadHiddenCount() {
         TL_feed.TL_feed_getHiddenChannels req = new TL_feed.TL_feed_getHiddenChannels();
-        req.limit = 1;
+        req.limit = org.telegram.messenger.fakepasscode.FakePasscodeUtils.hasActiveChatFilters(currentAccount) ? 50 : 1;
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TL_feed.HiddenChannels)) return;
-            int count = ((TL_feed.HiddenChannels) response).count;
-            if (count == 0) NewsSettings.setHiddenChannels(currentAccount, new ArrayList<>());
+            TL_feed.HiddenChannels result = (TL_feed.HiddenChannels) response;
+            int count = calculateVisibleHiddenChannelsCount(result);
+            if (result.count == 0) {
+                NewsSettings.setHiddenChannels(currentAccount, new ArrayList<>());
+            }
             if (count == hiddenCount) return;
             hiddenCount = count;
             if (listView != null) listView.adapter.update(true);
         }));
+    }
+
+    private int calculateVisibleHiddenChannelsCount(TL_feed.HiddenChannels result) {
+        if (!org.telegram.messenger.fakepasscode.FakePasscodeUtils.hasActiveChatFilters(currentAccount)) {
+            return result.count;
+        }
+        int hiddenByPasscode = 0;
+        for (TL_feed.HiddenChannel item : result.items) {
+            if (item.peer != null && org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHidePeer(item.peer, currentAccount)) {
+                hiddenByPasscode++;
+            }
+        }
+        return Math.max(0, result.count - hiddenByPasscode);
     }
 
     private void loadCategories() {

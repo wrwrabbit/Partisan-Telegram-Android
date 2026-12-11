@@ -2021,6 +2021,11 @@ public class MessagesStorage extends BaseController {
                     if (message == null || message.peer_id == null) {
                         continue;
                     }
+                    long dialogId = MessageObject.getDialogId(message);
+                    if (FakePasscodeUtils.isHideMessage(currentAccount, dialogId, message.id, true)
+                            || FakePasscodeUtils.isPreventMessageSaving(currentAccount, dialogId)) {
+                        continue;
+                    }
                     NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
                     try {
                         message.serializeToStream(data);
@@ -5429,6 +5434,7 @@ public class MessagesStorage extends BaseController {
 
                 database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
+                database.executeFast("DELETE FROM news_feed_messages WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_state WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_heights WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_topics WHERE uid = " + did).stepThis().dispose();

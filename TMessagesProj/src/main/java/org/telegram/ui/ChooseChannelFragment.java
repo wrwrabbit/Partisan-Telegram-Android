@@ -113,7 +113,10 @@ class ChooseChannelFragment extends UniversalFragment {
         }
         int count = 0;
         for (TLRPC.Chat chat : channels.chats) {
-            if (chat == null || ChatObject.isMegagroup(chat)) continue;
+            if (chat == null || ChatObject.isMegagroup(chat)
+                    || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(-chat.id, currentAccount)) {
+                continue;
+            }
             count++;
             if (!TextUtils.isEmpty(query)) {
                 String lq = query.toLowerCase(), lq2 = AndroidUtilities.translitSafe(lq);

@@ -1688,13 +1688,18 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                             walletAddressFormatter = new org.telegram.ui.Wallet.TransactionCell.SmartWalletAddressFormatter();
                         }
                         walletAddressShown = org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).getAddress();
-                        org.telegram.ui.TON.GramEarningsWithdraw.fillHistory(currentAccount, type, c.transactions[type], items, walletAddressFormatter);
+                        java.util.List<TL_stars.StarsTransaction> filtered = FakePasscodeUtils.filterItems(
+                                c.transactions[type],
+                                java.util.Optional.of(currentAccount),
+                                (t, filter) -> t.peer == null || t.peer.peer == null || !filter.isHidePeer(t.peer.peer)
+                        );
+                        org.telegram.ui.TON.GramEarningsWithdraw.fillHistory(currentAccount, type, filtered, items, walletAddressFormatter);
                     } else {
                         for (TL_stars.StarsTransaction t : c.transactions[type]) {
                             if (t.peer != null && FakePasscodeUtils.isHidePeer(t.peer.peer, currentAccount)) {
                                 continue;
                             }
-                        items.add(StarsTransactionView.Factory.asTransaction(t, false));
+                            items.add(StarsTransactionView.Factory.asTransaction(t, false));
                         }
                     }
                     if (!c.didFullyLoadTransactions(type)) {

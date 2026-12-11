@@ -11513,10 +11513,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
-            if (folderId == 0 && isAllChatsUnreadOnlyList()) {
-                return (ArrayList<TLRPC.Dialog>) Utils.filterDialogs(messagesController.dialogsUnreadOnly, Optional.of(currentAccount));
-            }
-            ArrayList<TLRPC.Dialog> dialogs = (ArrayList<TLRPC.Dialog>) Utils.filterDialogs(messagesController.getDialogs(folderId), Optional.of(currentAccount));
+            ArrayList<TLRPC.Dialog> sourceDialogs = (folderId == 0 && isAllChatsUnreadOnlyList())
+                    ? messagesController.dialogsUnreadOnly
+                    : messagesController.getDialogs(folderId);
+            ArrayList<TLRPC.Dialog> dialogs = (ArrayList<TLRPC.Dialog>) Utils.filterDialogs(sourceDialogs, Optional.of(currentAccount));
             if (folderId == 0) {
                 PartisanLog.d("fileProtectedDialogsLoaded: account = " + currentAccount + " DIALOGS_TYPE_DEFAULT count " + dialogs.size());
             }

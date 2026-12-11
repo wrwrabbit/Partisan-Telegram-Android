@@ -517,7 +517,8 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         int height = 0;
         boolean empty = true;
         for (final TLRPC.User user : users) {
-            if (user == null || user.bot || UserObject.isService(user.id)) {
+            if (user == null || user.bot || UserObject.isService(user.id)
+                    || (!user.self && org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(user.id, currentAccount))) {
                 continue;
             }
             if (multiSelect != null && (user.self || UserObject.isDeleted(user))) {
@@ -540,8 +541,14 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
     /** The channels found, after the users in the same section (or as one of their own). */
     private int addChats(ArrayList<UItem> items, boolean newSection) {
         int height = 0;
+        boolean empty = true;
         for (int i = 0; i < searchChats.size(); ++i) {
-            if (i == 0 && newSection) {
+            final TLRPC.Chat chat = searchChats.get(i);
+            if (chat == null || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(-chat.id, currentAccount)) {
+                continue;
+            }
+            if (empty && newSection) {
+                empty = false;
                 height += startSection(items, null);
             }
             items.add(ChatFactory.as(searchChats.get(i)));
@@ -737,7 +744,8 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         for (final TLRPC.Peer peer : peers) {
             final long dialogId = DialogObject.getPeerDialogId(peer);
-            if (dialogId == 0 || !added.add(dialogId)) {
+            if (dialogId == 0 || !added.add(dialogId)
+                    || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(dialogId, currentAccount)) {
                 continue;
             }
             if (dialogId < 0) {

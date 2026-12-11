@@ -3187,7 +3187,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (getParentActivity() instanceof LaunchActivity) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                         UserConfig userConfig = UserConfig.getInstance(a);
-                        if (!userConfig.isClientActivated()) {
+                        if (!userConfig.isClientActivated() || FakePasscodeUtils.isHideAccount(a)) {
                             continue;
                         }
                         String userPhone = userConfig.getCurrentUser().phone;
@@ -3736,7 +3736,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (userId != 0 && getParentActivity() instanceof LaunchActivity) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                         UserConfig userConfig = UserConfig.getInstance(a);
-                        if (!userConfig.isClientActivated()) {
+                        if (!userConfig.isClientActivated() || FakePasscodeUtils.isHideAccount(a)) {
                             continue;
                         }
                         if (userConfig.getClientUserId() == userId && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {

@@ -255,6 +255,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) return false;
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.fakePasscodeActivated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogsHidingChanged);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.foldersHidingChanged);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsSettingsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsFeedRead);
@@ -272,6 +275,33 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.channelNewsUpdated) {
             loadFeed(1, true);
+        } else if (id == NotificationCenter.fakePasscodeActivated
+                || id == NotificationCenter.dialogsHidingChanged
+                || id == NotificationCenter.foldersHidingChanged) {
+            java.util.Iterator<java.util.Map.Entry<String, Prefetch>> it = prefetches.entrySet().iterator();
+            while (it.hasNext()) {
+                Prefetch prefetch = it.next().getValue();
+                if (prefetch.message != null && isHideNewsMessage(prefetch.message.messageOwner)) {
+                    getFileLoader().cancelLoadFile(prefetch.size);
+                    it.remove();
+                }
+            }
+            for (int i = 0; i < prefetchedFrom.length; i++) {
+                prefetchedFrom[i] = -1;
+            }
+            sourcesFrozenOut = null;
+            sourcesPickedInit = false;
+            archivedChannels = NewsSettings.countArchivedChannels(currentAccount);
+            update(feeds[0]);
+            update(feeds[1]);
+            update(feeds[SEARCH]);
+            updateNewPostsPill(0, false);
+            updateNewPostsPill(1, false);
+            for (int i = 0; i < 2; i++) {
+                if (feeds[i].loaded && !hasMessageItems(feeds[i])) {
+                    loadFeed(i, true);
+                }
+            }
         } else if (id == NotificationCenter.newsSettingsUpdated) {
             // [NEWS-SETTINGS] the server's settings differ from the device's (another session, or the first load)
             update(feeds[0]);
@@ -299,6 +329,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             long dialogId = (Long) args[0];
             if ((Boolean) args[2] || (Integer) args[3] != 0 || dialogId >= 0) return;
+            if (org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(dialogId, currentAccount)
+                    || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isPreventMessageSaving(currentAccount, dialogId)) {
+                return;
+            }
             // Added includes every subscribed broadcast channel, not only in_news ones.
             TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
             if (!ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isNotInChat(chat)) return;
@@ -319,7 +353,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             // Updates are oldest-first; inserting each at the top leaves the newest first.
             for (MessageObject messageObject : messages) {
                 TLRPC.Message message = messageObject.messageOwner;
-                if (message == null || message.id <= 0 || message instanceof TLRPC.TL_messageService) continue;
+                if (message == null || message.id <= 0 || message instanceof TLRPC.TL_messageService
+                        || isHideNewsMessage(message)) {
+                    continue;
+                }
                 if (addMessage(state, message, 0)) {
                     added++;
                     if (hadItems && state.readPosition == null) {
@@ -618,6 +655,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             for (Object object : state.items) {
                 if (object instanceof MessageObject) {
                     MessageObject message = (MessageObject) object;
+                    if (isHideNewsMessage(message.messageOwner)) {
+                        continue;
+                    }
                     if (hiddenChannels != null && hiddenChannels.contains(-message.getDialogId())) continue;
                     // never two prompts side by side
                     if (hint != null && shownPosts == pinchHintSlot) {
@@ -1104,7 +1144,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 NewsAds.Queue adQueue = adQueue(page);
                 if (adQueue != null) adQueue.clearPlacements();
             }
-            int count = 0, added = 0;
+            int count = 0, added = 0, filtered = 0;
             if (response instanceof TL_feed.ForYouFeed) {
                 TL_feed.ForYouFeed feed = (TL_feed.ForYouFeed) response;
                 Long recommendation = (feed.flags & 1) != 0 ? feed.recommendation_id : null;
@@ -1113,14 +1153,26 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 int rank = 0;
                 for (TL_feed.FeedItem item : feed.items) {
                     if (item instanceof TL_feed.TL_feedItemMessage) {
+                        if (isHideNewsMessage(((TL_feed.TL_feedItemMessage) item).message)) {
+                            continue;
+                        }
                         attribute(state, Collections.singletonList(((TL_feed.TL_feedItemMessage) item).message), new FeedTelemetry.Attribution(recommendation, ++rank, "preview"));
                         if (addMessage(state, ((TL_feed.TL_feedItemMessage) item).message)) added++;
                     } else if (item instanceof TL_feed.TL_feedItemMessageGroup) {
                         ArrayList<TLRPC.Message> group = ((TL_feed.TL_feedItemMessageGroup) item).messages;
+                        if (isHideNewsMessage(pickGroupMessage(group))) {
+                            continue;
+                        }
                         if (group != null) attribute(state, group, new FeedTelemetry.Attribution(recommendation, ++rank, "preview"));
                         TLRPC.Message main = pickGroupMessage(group);
                         if (addMessage(state, main)) added++;
-                        if (group != null) for (TLRPC.Message message : group) if (message != main) addMessage(state, message);
+                        if (group != null) {
+                            for (TLRPC.Message message : group) {
+                                if (message != main && !isHideNewsMessage(message)) {
+                                    addMessage(state, message);
+                                }
+                            }
+                        }
                     } else if (item instanceof TL_feed.TL_feedItemInterestCategories && page == 0 && !categoriesSaved && !hasCategories(state)) {
                         state.items.add(item);
                     }
@@ -1130,7 +1182,15 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 cachePeers(feed.users, feed.chats);
                 if (feed.read_max_position != null && isNewer(feed.read_max_position, state.readPosition)) state.readPosition = feed.read_max_position;
                 count = feed.messages.size();
-                for (TLRPC.Message message : feed.messages) if (addMessage(state, message)) added++;
+                for (TLRPC.Message message : feed.messages) {
+                    if (!isAddedFeedMessageAllowed(message)) {
+                        filtered++;
+                        continue;
+                    }
+                    if (addMessage(state, message)) {
+                        added++;
+                    }
+                }
                 // Prefer the server cursor; older responses may only include messages.
                 if (feed.min_position != null) {
                     state.offset = feed.min_position;
@@ -1149,7 +1209,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 // A short batch can still be followed by more recommendations.
                 // Search has no cursor (feed.getForYou takes a query and a limit only): asked again, the server sends the same
                 // results, so its first answer is all of them. Paging on asked again and again, its rows coming and going.
-                state.endReached = page == SEARCH || (page == 0 ? count == 0 : count < PAGE_SIZE || added == 0);
+                state.endReached = page == SEARCH || (page == 0 ? count == 0 : count < PAGE_SIZE || (added == 0 && filtered == 0));
                 if (page == 0 || page == 1) {
                     saveFeedCache(page);
                 }
@@ -1269,6 +1329,26 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return b == null || a.date > b.date || a.date == b.date && a.id > b.id;
     }
 
+    private boolean isHideNewsMessage(TLRPC.Message message) {
+        if (message == null || message.peer_id == null) {
+            return false;
+        }
+        long dialogId = MessageObject.getDialogId(message);
+        return org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideMessage(currentAccount, dialogId, message.id)
+                || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isPreventMessageSaving(currentAccount, dialogId);
+    }
+
+    private boolean isAddedFeedMessageAllowed(TLRPC.Message message) {
+        if (message == null || message.peer_id == null) {
+            return false;
+        }
+        MessageObject.getDialogId(message);
+        if (!org.telegram.messenger.partisan.messageinterception.PartisanMessagesInterceptionController.intercept(currentAccount, message).isAllowMessageSaving()) {
+            return false;
+        }
+        return !isHideNewsMessage(message);
+    }
+
     private boolean addMessage(FeedState state, TLRPC.Message message) {
         return addMessage(state, message, -1);
     }
@@ -1277,6 +1357,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null) return false;
         String key = MessageObject.getDialogId(message) + ":" + message.id;
         if (!state.messageKeys.add(key)) return false;
+        org.telegram.messenger.partisan.Utils.fixTlrpcMessage(message);
         MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
         if (state == feeds[SEARCH]) messageObject.setQuery(searchQuery);
         FeedTelemetry.keepLowest(state.postIds, readKey(message), message.id);
@@ -1521,6 +1602,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         HashSet<Long> out = new HashSet<>(), seen = new HashSet<>();
         for (Object object : feeds[1].items) {
             if (!(object instanceof MessageObject)) continue;
+            if (isHideNewsMessage(((MessageObject) object).messageOwner)) {
+                continue;
+            }
             long dialogId = ((MessageObject) object).getDialogId();
             if (seen.add(dialogId) && NewsSettings.isExcludedFromAdded(currentAccount, dialogId)) out.add(dialogId);
         }
@@ -2083,6 +2167,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         for (int i = from; i < state.items.size() && posts < PREFETCH_POSTS; i++) {
             Object object = state.items.get(i);
             if (!(object instanceof MessageObject)) continue;
+            if (isHideNewsMessage(((MessageObject) object).messageOwner)) {
+                continue;
+            }
             posts++;
             MessageObject message = (MessageObject) object;
             ArrayList<MessageObject> album = state.albums.get(message);
@@ -2137,6 +2224,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         if (searchRunnable != null) AndroidUtilities.cancelRunOnUIThread(searchRunnable);
         getNotificationCenter().removeObserver(this, NotificationCenter.channelNewsUpdated);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.fakePasscodeActivated);
+        getNotificationCenter().removeObserver(this, NotificationCenter.dialogsHidingChanged);
+        getNotificationCenter().removeObserver(this, NotificationCenter.foldersHidingChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().removeObserver(this, NotificationCenter.newsSettingsUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.newsFeedRead);
@@ -2166,7 +2256,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (page == SEARCH && TextUtils.isEmpty(searchQuery)) return false;
         FeedState state = feeds[page];
         if (page != SEARCH && !state.cacheLoaded) return false;
-        return state.items.isEmpty() && (page == SEARCH || !state.refreshing) && (state.loading || !state.loaded);
+        return !hasMessageItems(state) && (page == SEARCH || !state.refreshing) && (state.loading || !state.loaded);
     }
 
     /**
@@ -2527,7 +2617,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             state.heights.put(key, child.getHeight());
         }
         ArrayList<String> posts = new ArrayList<>();
-        for (Object object : state.items) if (object instanceof MessageObject) posts.add(readKey(((MessageObject) object).messageOwner));
+        for (Object object : state.items) {
+            if (object instanceof MessageObject && !isHideNewsMessage(((MessageObject) object).messageOwner)) {
+                posts.add(readKey(((MessageObject) object).messageOwner));
+            }
+        }
         if (posts.isEmpty()) return;
         int lastLaidOut = -1;
         for (int i = posts.size() - 1; i >= 0 && lastLaidOut < 0; i--) if (laidOut.containsKey(posts.get(i))) lastLaidOut = i;
@@ -4032,7 +4126,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     private boolean hasMessageItems(FeedState state) {
         for (Object item : state.items) {
-            if (item instanceof MessageObject) return true;
+            if (item instanceof MessageObject && !isHideNewsMessage(((MessageObject) item).messageOwner)) {
+                return true;
+            }
         }
         return false;
     }
@@ -4096,7 +4192,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 if (!cache.chats.isEmpty()) getMessagesController().putChats(cache.chats, true);
                 if (state.items.isEmpty() && !cache.messages.isEmpty()) {
                     for (TLRPC.Message message : cache.messages) {
-                        addMessage(state, message);
+                        if (!isHideNewsMessage(message)) {
+                            addMessage(state, message);
+                        }
+                    }
+                    if (!hasMessageItems(state)) {
+                        loadFeed(page, false);
+                        return;
                     }
                     state.offset = cache.offset;
                     state.readPosition = cache.readPosition;
@@ -4199,6 +4301,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 for (TL_feed.FeedItem item : feed.items) {
                     if (item instanceof TL_feed.TL_feedItemMessage) {
                         TLRPC.Message msg = ((TL_feed.TL_feedItemMessage) item).message;
+                        if (isHideNewsMessage(msg)) {
+                            continue;
+                        }
                         attribute(state, Collections.singletonList(msg), new FeedTelemetry.Attribution(recommendation, ++rank, "preview"));
                         int before = state.items.size();
                         if (addMessage(state, msg, insertIndex)) {
@@ -4207,6 +4312,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                         }
                     } else if (item instanceof TL_feed.TL_feedItemMessageGroup) {
                         ArrayList<TLRPC.Message> group = ((TL_feed.TL_feedItemMessageGroup) item).messages;
+                        if (isHideNewsMessage(pickGroupMessage(group))) {
+                            continue;
+                        }
                         if (group != null) attribute(state, group, new FeedTelemetry.Attribution(recommendation, ++rank, "preview"));
                         TLRPC.Message main = pickGroupMessage(group);
                         int before = state.items.size();
@@ -4216,7 +4324,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                         }
                         if (group != null) {
                             for (TLRPC.Message message : group) {
-                                if (message != main) addMessage(state, message, insertIndex);
+                                if (message != main && !isHideNewsMessage(message)) {
+                                    addMessage(state, message, insertIndex);
+                                }
                             }
                         }
                     }
@@ -4249,6 +4359,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 }
                 boolean hasOverlap = false;
                 for (TLRPC.Message message : feed.messages) {
+                    if (isHideNewsMessage(message)) {
+                        continue;
+                    }
                     if (message != null && message.peer_id != null && state.messageKeys.contains(MessageObject.getDialogId(message) + ":" + message.id)) {
                         hasOverlap = true;
                         break;
@@ -4262,6 +4375,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     int insertIndex = 0;
                     ArrayList<String> newKeys = new ArrayList<>();
                     for (TLRPC.Message message : feed.messages) {
+                        if (!isAddedFeedMessageAllowed(message)) {
+                            continue;
+                        }
                         int before = state.items.size();
                         if (addMessage(state, message, insertIndex)) {
                             if (state.items.size() > before) insertIndex++;

@@ -259,7 +259,10 @@ public class NewsSettings {
         ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(1);
         if (dialogs == null) return 0;
         for (TLRPC.Dialog dialog : dialogs) {
-            if (dialog == null || dialog.id >= 0) continue;
+            if (dialog == null || dialog.id >= 0
+                    || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(dialog.id, account)) {
+                continue;
+            }
             TLRPC.Chat chat = controller.getChat(-dialog.id);
             if (ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isNotInChat(chat)) count++;
         }
@@ -286,9 +289,15 @@ public class NewsSettings {
         ArrayList<MessagesController.DialogFilter> result = new ArrayList<>();
         ArrayList<TLRPC.Dialog> all = new ArrayList<>(controller.getAllDialogs());
         for (MessagesController.DialogFilter filter : controller.getDialogFilters()) {
-            if (!isSourceFolder(filter)) continue;
+            if (!isSourceFolder(filter)
+                    || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideFolder(filter.id, account)) {
+                continue;
+            }
             for (TLRPC.Dialog dialog : all) {
-                if (dialog == null || dialog.id >= 0) continue;
+                if (dialog == null || dialog.id >= 0
+                        || org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(dialog.id, account)) {
+                    continue;
+                }
                 TLRPC.Chat chat = controller.getChat(-dialog.id);
                 if (!ChatObject.isChannelAndNotMegaGroup(chat)) continue;
                 if (filter.includesDialog(instance, dialog.id, dialog, true)) {

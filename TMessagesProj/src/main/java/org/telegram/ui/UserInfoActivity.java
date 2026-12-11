@@ -33,6 +33,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.partisan.PartisanWarningDialogBuilder;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -399,7 +400,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asShadow(birthdayInfo));
 
         channelRow = items.size();
-        if (channel == null) {
+        if (channel == null || isPersonalChannelHidden()) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), null, getString(R.string.EditProfileChannelAdd)));
         } else {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), channel.title));
@@ -537,7 +538,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         } else if (item.id == BUTTON_CHANNEL) {
             presentFragment(new ChooseChannelFragment(
                 channels,
-                (channel == null ? 0 : channel.id), chat -> {
+                (channel == null || isPersonalChannelHidden() ? 0 : channel.id), chat -> {
                     if (channel == chat) return;
                     channel = chat;
                     if (chat != null) {
@@ -577,6 +578,10 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    private boolean isPersonalChannelHidden() {
+        return channel != null && FakePasscodeUtils.isHideChat(-channel.id, currentAccount);
     }
 
     @Override
@@ -842,7 +847,11 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (res instanceof TLRPC.messages_Chats) {
                     chats.clear();
-                    chats.addAll(((TLRPC.messages_Chats) res).chats);
+                    for (TLRPC.Chat chat : ((TLRPC.messages_Chats) res).chats) {
+                        if (chat != null && !FakePasscodeUtils.isHideChat(-chat.id, currentAccount)) {
+                            chats.add(chat);
+                        }
+                    }
                 }
                 MessagesController.getInstance(currentAccount).putChats(chats, false);
                 loading = false;

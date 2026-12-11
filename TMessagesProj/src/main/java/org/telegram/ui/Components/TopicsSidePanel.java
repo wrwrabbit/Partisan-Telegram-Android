@@ -179,7 +179,12 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             avatarDrawable.setScaleSize(.75f);
             avatarView.setImageDrawable(avatarDrawable);
             title = getString(R.string.SavedMessages);
-            final int count = controller.getSavedMessagesController().allDialogs.size();
+            int count = 0;
+            for (SavedMessagesController.SavedDialog savedDialog : controller.getSavedMessagesController().allDialogs) {
+                if (!org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(savedDialog.dialogId, currentAccount)) {
+                    count++;
+                }
+            }
             subtitle = LocaleController.formatPluralString("Chats", count);
         } else if (mono) {
             // a channel's direct messages: the channel itself
@@ -1195,6 +1200,9 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             }
             if (saved) {
                 for (SavedMessagesController.SavedDialog d : MessagesController.getInstance(currentAccount).getSavedMessagesController().allDialogs) {
+                    if (org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideChat(d.dialogId, currentAccount)) {
+                        continue;
+                    }
                     final Item item = new Item();
                     item.savedDialog = d;
                     if (!matchesQuery(item)) continue;

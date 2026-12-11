@@ -199,7 +199,7 @@ public class FirebasePhoneNumberVerificationHelper {
                 new TLRPC.TL_auth_initFirebasePnvLogin();
         req.api_id = BuildVars.APP_ID;
         req.api_hash = BuildVars.APP_HASH;
-        req.except_ids = UserConfig.getLoggedInAccountIds();
+        req.except_ids = org.telegram.messenger.fakepasscode.FakePasscodeUtils.getVisibleLoggedInAccountIds();
 
         final int requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(
             req,

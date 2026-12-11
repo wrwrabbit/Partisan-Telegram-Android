@@ -3,8 +3,9 @@ package org.telegram.messenger.fakepasscode;
 import android.os.SystemClock;
 import android.text.TextUtils;
 
-import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.LocationController;
+import org.telegram.messenger.LocationSharingService;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.SharedConfig;
@@ -294,6 +295,20 @@ public class FakePasscodeUtils {
         }
     }
 
+    public static ArrayList<Long> getVisibleLoggedInAccountIds() {
+        ArrayList<Long> ids = new ArrayList<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (isHideAccount(account)) {
+                continue;
+            }
+            UserConfig config = UserConfig.getInstance(account);
+            if (config.isClientActivated()) {
+                ids.add(config.getClientUserId());
+            }
+        }
+        return ids;
+    }
+
     public static boolean autoAddHidingsToAllFakePasscodes() {
         ActionsResultIdHashRunnable.start();
         boolean result = false;
@@ -385,6 +400,32 @@ public class FakePasscodeUtils {
             }
         }
         return false;
+    }
+
+    public static boolean isPreventMessageSaving(int accountNum, long dialogId) {
+        FakePasscode passcode = getActivatedFakePasscode();
+        ActionsResult actionsResult = getActivatedActionsResult();
+        if (passcode == null && actionsResult == null) {
+            return false;
+        }
+        if (actionsResult != null
+                && actionsResult.getChatFilters(Optional.of(accountNum)).stream()
+                    .anyMatch(filter -> filter.isRemoveNewMessagesFromChat(dialogId))) {
+            return true;
+        }
+        return passcode != null && passcode.isPreventMessageSaving(accountNum, dialogId);
+    }
+
+    public static boolean hasActiveChatFilters(int accountNum) {
+        FakePasscode passcode = getActivatedFakePasscode();
+        ActionsResult actionsResult = getActivatedActionsResult();
+        if (passcode == null && actionsResult == null) {
+            return false;
+        }
+        if (actionsResult != null && !actionsResult.getChatFilters(Optional.of(accountNum)).isEmpty()) {
+            return true;
+        }
+        return passcode != null && passcode.getAccountActions(accountNum) != null;
     }
 
     public static boolean isSosMessage(int accountNum, Long dialogId, int messageId) {
@@ -490,5 +531,8 @@ public class FakePasscodeUtils {
 
     public static void hideFakePasscodeTraces() {
         Utils.updateMessagesPreview();
+        if (LocationController.getLocationsCount() == 0) {
+            LocationSharingService.hidePausedNotification();
+        }
     }
 }

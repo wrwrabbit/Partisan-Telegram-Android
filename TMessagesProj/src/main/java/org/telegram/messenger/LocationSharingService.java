@@ -86,8 +86,11 @@ public class LocationSharingService extends Service implements NotificationCente
             if (handler != null) {
                 handler.post(() -> {
                     ArrayList<LocationController.SharingLocationInfo> infos = getInfos();
-                    if (infos.isEmpty() || infos.stream().allMatch(i -> FakePasscodeUtils.isHideChat(i.did, i.account) || FakePasscodeUtils.isHideAccount(i.account))) {
+                    if (infos.isEmpty()) {
+                        hidePausedNotification();
                         stopSelf();
+                    } else {
+                        updateNotification(true);
                     }
                 });
             }
@@ -97,9 +100,15 @@ public class LocationSharingService extends Service implements NotificationCente
     private ArrayList<LocationController.SharingLocationInfo> getInfos() {
         ArrayList<LocationController.SharingLocationInfo> infos = new ArrayList<>();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (FakePasscodeUtils.isHideAccount(a)) {
+                continue;
+            }
             ArrayList<LocationController.SharingLocationInfo> arrayList = LocationController.getInstance(a).sharingLocationsUI;
-            if (!arrayList.isEmpty()) {
-                infos.addAll(arrayList);
+            for (int i = 0; i < arrayList.size(); i++) {
+                LocationController.SharingLocationInfo info = arrayList.get(i);
+                if (!FakePasscodeUtils.isHideChat(info.did, info.account)) {
+                    infos.add(info);
+                }
             }
         }
         return infos;
@@ -200,9 +209,15 @@ public class LocationSharingService extends Service implements NotificationCente
         boolean forever = false;
         long timeLeft = 0;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (FakePasscodeUtils.isHideAccount(a)) {
+                continue;
+            }
             final ArrayList<LocationController.SharingLocationInfo> infos = LocationController.getInstance(a).sharingLocationsUI;
             for (int i = 0; i < infos.size(); i++) {
                 final LocationController.SharingLocationInfo info = infos.get(i);
+                if (FakePasscodeUtils.isHideChat(info.did, info.account)) {
+                    continue;
+                }
                 hasSharings = true;
                 if (info.stopTime == Integer.MAX_VALUE) {
                     forever = true;

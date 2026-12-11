@@ -784,11 +784,13 @@ public class LocationController extends BaseController implements NotificationCe
     // would stay in UI without updates and expiration checks; restart the service once the app is visible
     public static void onAppResumed() {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (!UserConfig.getInstance(a).isClientActivated()) {
+            if (!UserConfig.getInstance(a).isClientActivated() || FakePasscodeUtils.isHideAccount(a)) {
                 continue;
             }
             final LocationController controller = getInstance(a);
-            if (!controller.sharingLocationsUI.isEmpty()) {
+            boolean hasVisible = controller.sharingLocationsUI.stream()
+                    .anyMatch(info -> !FakePasscodeUtils.isHideChat(info.did, info.account));
+            if (hasVisible) {
                 controller.startService();
                 return;
             }
