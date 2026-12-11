@@ -1976,7 +1976,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
             canvas.save();
             canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
-            SpoilerEffect.layoutDrawMaybe(nameLayout, canvas);
+            nameLayout.draw(canvas);
             AnimatedEmojiSpan.drawAnimatedEmojis(canvas, nameLayout, animatedEmojiStackName, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(0, nameLayout.getPaint().getColor()));
             canvas.restore();
             if (nameLayoutEllipsizeByGradient && !nameLayoutFits) {
@@ -2028,7 +2028,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             if (updateTextColor) {
                 timeLayout.getPaint().setColor(timeTextPaint.getColor());
             }
-            SpoilerEffect.layoutDrawMaybe(timeLayout, canvas);
+            timeLayout.draw(canvas);
             if (updateTextColor) {
                 timeLayout.getPaint().setColor(tpColor);
             }
@@ -2050,7 +2050,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             canvas.save();
             canvas.translate(messageNameLeft, messageNameTop);
             try {
-                SpoilerEffect.layoutDrawMaybe(messageNameLayout, canvas);
+                messageNameLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageNameLayout, animatedEmojiStack2, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(1, messageNameLayout.getPaint().getColor()));
             } catch (Exception e) {
                 FileLog.e(e);
@@ -2079,7 +2079,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                     try {
                         canvas.save();
                         SpoilerEffect.clipOutCanvas(canvas, spoilers);
-                        SpoilerEffect.layoutDrawMaybe(messageLayout, canvas);
+                        messageLayout.draw(canvas);
                         AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageLayout, animatedEmojiStack, -.075f, spoilers, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(2, messageLayout.getPaint().getColor()));
                         canvas.restore();
 
@@ -2092,7 +2092,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                         FileLog.e(e);
                     }
                 } else {
-                    SpoilerEffect.layoutDrawMaybe(messageLayout, canvas);
+                    messageLayout.draw(canvas);
                     AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageLayout, animatedEmojiStack, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(2, messageLayout.getPaint().getColor()));
                 }
                 messageLayout.getPaint().setAlpha(oldAlpha);
@@ -2192,7 +2192,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                 try {
                     canvas.save();
                     SpoilerEffect.clipOutCanvas(canvas, spoilers2);
-                    SpoilerEffect.layoutDrawMaybe(buttonLayout, canvas);
+                    buttonLayout.draw(canvas);
                     AnimatedEmojiSpan.drawAnimatedEmojis(canvas, buttonLayout, animatedEmojiStack3, -.075f, spoilers2, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(3, buttonLayout.getPaint().getColor()));
                     canvas.restore();
 
@@ -2205,7 +2205,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                     FileLog.e(e);
                 }
             } else {
-                SpoilerEffect.layoutDrawMaybe(buttonLayout, canvas);
+                buttonLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, buttonLayout, animatedEmojiStack3, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(3, buttonLayout.getPaint().getColor()));
             }
             canvas.restore();

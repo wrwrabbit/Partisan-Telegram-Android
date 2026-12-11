@@ -82,6 +82,11 @@ public class FileProtectionDatabaseCleaner {
             clearTable(new TableInfo("user_phones_v7") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("tag_message_id") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("user_contacts_v7") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("dialog_filter_cache") {{ dialogIdColumn = "did"; }});
+            clearTable(new TableInfo("widget_state"));
+            clearTable(new TableInfo("widget_heights"));
+            clearTable(new TableInfo("news_feed_messages") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("news_feed_state") {{ keepEncryptedGroups = false; }});
             if (deletedCount > 100) {
                 compressDb();
             }

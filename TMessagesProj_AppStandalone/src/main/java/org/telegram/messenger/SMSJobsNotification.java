@@ -40,7 +40,7 @@ public class SMSJobsNotification extends Service {
     public static boolean check(int currentAccount) {
         boolean showNotification = ApplicationLoader.mainInterfacePaused;
         if (showNotification) {
-            showNotification = MessagesController.getInstance(currentAccount).smsjobsStickyNotificationEnabled;
+            showNotification = MessagesController.getInstance(currentAccount).config.smsjobsStickyNotificationEnabled.get();
         }
         if (showNotification) {
             showNotification = (
@@ -148,5 +148,15 @@ public class SMSJobsNotification extends Service {
         } catch (Throwable e) {
             FileLog.e(e);
         }
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        // dataSync time limit is exhausted (6 hours a day in background since Android 15), the service must stop now
+        FileLog.d("SMSJobsNotification timeout, type = " + fgsType);
+        try {
+            stopForeground(true);
+        } catch (Throwable ignore) {}
+        stopSelf();
     }
 }

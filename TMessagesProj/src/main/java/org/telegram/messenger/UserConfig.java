@@ -816,6 +816,17 @@ public class UserConfig extends BaseController {
         return UserObject.getEmojiStatusDocumentId(currentUser);
     }
 
+    public static ArrayList<Long> getLoggedInAccountIds() {
+        ArrayList<Long> ids = new ArrayList<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            UserConfig config = UserConfig.getInstance(account);
+            if (config.isClientActivated()) {
+                ids.add(config.getClientUserId());
+            }
+        }
+        return ids;
+    }
+
     public boolean saveChannel(TLRPC.Chat chat) {
         if (chat == null) {
             return false;

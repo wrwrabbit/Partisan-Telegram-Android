@@ -34,7 +34,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 @SuppressLint("ViewConstructor")
-public class ChatActivityChannelButtonsLayout extends FrameLayout implements FactorAnimator.Target {
+public class ChatActivityChannelButtonsLayout extends FrameLayout implements FactorAnimator.Target, Theme.Colorable {
     public static final int BUTTON_SEARCH = 0;
     public static final int BUTTON_GIFT = 1;
     public static final int BUTTON_DIRECT = 2;
@@ -86,9 +86,11 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.CENTER_VERTICAL));
     }
 
+    /** also called on every theme update (Theme.Colorable) */
+    @Override
     public void updateColors() {
         for (ButtonHolder holder : buttonHolders) {
-            if (holder != null) {
+            if (holder != null && holder.button != null) {
                 holder.button.updateColors();
             }
         }
@@ -149,6 +151,14 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
 
         buttonHolders[buttonId].visibilityAnimator.setValue(show, animated);
+    }
+
+    private boolean centerMenuVisible;
+
+    public void setCenterMenuVisible(boolean visible) {
+        centerMenuVisible = visible;
+        container.setAlpha(visible ? 0 : 1);
+        invalidate();
     }
 
     private BlurredBackgroundDrawable containerDrawable;
@@ -269,7 +279,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingLeft += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingLeft += Math.round(holder.visibilityAnimator.getFloatValue() * dp(44 + 10)); // [CHANNEL-BAR]
         }
 
         for (final int buttonId : buttonsOrderRight) {
@@ -277,7 +287,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingRight += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingRight += Math.round(holder.visibilityAnimator.getFloatValue() * dp(44 + 10));
         }
 
         final MarginLayoutParams lp = (MarginLayoutParams) container.getLayoutParams();
@@ -413,7 +423,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
-        if (child == container && containerDrawable != null) {
+        if (child == container && containerDrawable != null && !centerMenuVisible) {
             tmpRect.set(
                 totalWidthLeft + dp(1), 0,
                 getMeasuredWidth() - dp(1) - totalWidthRight,
@@ -430,7 +440,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final int accentAlpha = (int) (255 * totalVisibilityFactor * animatorCenterAccentBackground.getFloatValue());
-        if (accentAlpha > 0) {
+        if (accentAlpha > 0 && !centerMenuVisible) {
             tmpRect.set(
                 totalWidthLeft + dp(10),
                 dp(9),

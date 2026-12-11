@@ -652,17 +652,30 @@ public class Utils {
         File filesDir = ApplicationLoader.getFilesDirFixed();
         String[] fileNamesToDelete = new String[] {
                 "cache4.db",
+                "cache4.db-journal",
                 "cache4.db-shm",
                 "cache4.db-wal",
+                "cache4.db.exporting",
+                "cache4.db.export-backup",
                 "dc1conf.dat",
+                "dc1conf.dat.bak",
                 "dc2conf.dat",
+                "dc2conf.dat.bak",
                 "dc3conf.dat",
+                "dc3conf.dat.bak",
                 "dc4conf.dat",
+                "dc4conf.dat.bak",
                 "dc5conf.dat",
+                "dc5conf.dat.bak",
+                "cdnkeys.dat",
+                "cdnkeys.dat.bak",
                 "file_to_path.db",
                 "file_to_path_backup.db",
                 "stats2.dat",
-                "tgnet.dat"
+                "tgnet.dat",
+                "tgnet.dat.bak",
+                "tgnet_engine.dat",
+                "tgnet_engine.dat.bak"
         };
         for (String filename : fileNamesToDelete) {
             File file = new File(filesDir, filename);

@@ -456,6 +456,8 @@ public class FileRefController extends BaseController {
                 cacheKey = "fav";
             } else if ("update".equals(string)) {
                 cacheKey = "update";
+            } else if ("speech_model".equals(string)) { // [DICTATION] the speech models' list
+                cacheKey = "speech_model";
             }
         }
 
@@ -656,6 +658,11 @@ public class FileRefController extends BaseController {
                 if (req.source == null) {
                     req.source = "";
                 }
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
+            } else if ("speech_model".equals(string)) {
+                // [DICTATION] a speech model (or the VAD) from messages.getTranscriptionModels: the list again, fresh references
+                TLRPC.TL_messages_getTranscriptionModels req = new TLRPC.TL_messages_getTranscriptionModels();
+                req.version = org.telegram.ui.Dictation.DictationAsr.version();
                 getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if (string.startsWith("avatar_")) {
                 long id = Utilities.parseLong(string);
@@ -1129,7 +1136,7 @@ public class FileRefController extends BaseController {
                     FileLog.e("debug_loading: " + operation.getCacheFileFinal().getName() + " can't update file reference: " + error.code + " " + error.text);
                 }
             }
-            if (requester.location instanceof TLRPC.TL_inputFileLocation || requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+            if (requester.location instanceof TLRPC.TL_inputFileLocation || requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation || requester.location instanceof TLRPC.TL_inputDocumentFileLocation) {
                 locationReplacement = new TLRPC.InputFileLocation[1];
                 needReplacement = new boolean[1];
             }
@@ -1338,7 +1345,9 @@ public class FileRefController extends BaseController {
                 if (!vector.objects.isEmpty()) {
                     for (int i = 0, size10 = vector.objects.size(); i < size10; i++) {
                         Object object = vector.objects.get(i);
-                        if (object instanceof TLRPC.User) {
+                        if (object instanceof TLRPC.TL_transcriptionModel) { // [DICTATION]
+                            result = getFileReference(((TLRPC.TL_transcriptionModel) object).document, null, requester.location, needReplacement, locationReplacement);
+                        } else if (object instanceof TLRPC.User) {
                             TLRPC.User user = (TLRPC.User) object;
                             result = getFileReference(user, requester.location, needReplacement, locationReplacement);
                             if (cache && result != null) {
@@ -1503,7 +1512,7 @@ public class FileRefController extends BaseController {
         byte[] result = null;
         TLRPC.InputFileLocation[] locationReplacement = null;
         boolean[] needReplacement = null;
-        if (location instanceof TLRPC.TL_inputFileLocation || location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+        if (location instanceof TLRPC.TL_inputFileLocation || location instanceof TLRPC.TL_inputPeerPhotoFileLocation || location instanceof TLRPC.TL_inputDocumentFileLocation) {
             locationReplacement = new TLRPC.InputFileLocation[1];
             needReplacement = new boolean[1];
         }
@@ -1686,7 +1695,9 @@ public class FileRefController extends BaseController {
             if (!vector.objects.isEmpty()) {
                 for (int i = 0, size10 = vector.objects.size(); i < size10; i++) {
                     Object object = vector.objects.get(i);
-                    if (object instanceof TLRPC.User) {
+                    if (object instanceof TLRPC.TL_transcriptionModel) { // [DICTATION]
+                        result = getFileReference(((TLRPC.TL_transcriptionModel) object).document, null, location, needReplacement, locationReplacement);
+                    } else if (object instanceof TLRPC.User) {
                         TLRPC.User user = (TLRPC.User) object;
                         result = getFileReference(user, location, needReplacement, locationReplacement);
                     } else if (object instanceof TLRPC.Chat) {
@@ -2062,6 +2073,8 @@ public class FileRefController extends BaseController {
                 cacheKey = "fav";
             } else if ("update".equals(string)) {
                 cacheKey = "update";
+            } else if ("speech_model".equals(string)) { // [DICTATION] the speech models' list
+                cacheKey = "speech_model";
             }
         }
 
@@ -2109,6 +2122,17 @@ public class FileRefController extends BaseController {
         }
         if (location instanceof TLRPC.TL_inputDocumentFileLocation) {
             if (document.id == location.id) {
+                if (needReplacement != null && replacement != null && document.access_hash != location.access_hash) {
+                    // a file reference only works with the access hash it was issued for: when the refreshed document
+                    // has another one (the old location came from a stale cache), the whole location is replaced
+                    final TLRPC.TL_inputDocumentFileLocation newLocation = new TLRPC.TL_inputDocumentFileLocation();
+                    newLocation.id = document.id;
+                    newLocation.access_hash = document.access_hash;
+                    newLocation.file_reference = document.file_reference;
+                    newLocation.thumb_size = location.thumb_size;
+                    replacement[0] = newLocation;
+                    needReplacement[0] = true;
+                }
                 return document.file_reference;
             }
         } else {

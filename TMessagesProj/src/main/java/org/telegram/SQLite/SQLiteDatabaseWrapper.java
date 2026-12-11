@@ -23,14 +23,16 @@ public class SQLiteDatabaseWrapper extends SQLiteDatabase {
 
     public static final Set<String> CHAT_LIST_TABLES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "dialogs", "users", "chats", "topics", "saved_dialogs", "contacts",
-            "user_contacts_v7", "user_phones_v7", "users_data"
+            "user_contacts_v7", "user_phones_v7", "users_data",
+            "dialog_filter_cache", "news_feed_state", "widget_heights"
     )));
     public static final Set<String> MESSAGE_CONTENT_TABLES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "messages_v2", "messages_holes", "messages_topics", "messages_holes_topics",
             "media_v4", "media_holes_topics", "media_holes_v2", "media_topics",
             "scheduled_messages_v2", "quick_replies_messages", "ephemeral_messages", "chat_pinned_v2", "chat_pinned_count",
             "bot_keyboard", "bot_keyboard_topics", "tag_message_id", "enc_tasks_v4", "randoms_v2",
-            "unread_push_messages", "sharing_locations"
+            "unread_push_messages", "sharing_locations",
+            "news_feed_messages", "widget_state"
     )));
 
     public static Set<String> unionOfActiveBuckets(boolean chatsMemoryOnly) {
@@ -198,5 +200,23 @@ public class SQLiteDatabaseWrapper extends SQLiteDatabase {
     public void commitTransaction() {
         fileDatabase.commitTransaction();
         memoryDatabase.commitTransaction();
+    }
+
+    @Override
+    public void interrupt() {
+        fileDatabase.interrupt();
+    }
+
+    @Override
+    public void setInterruptOnBusy(SQLiteDatabase other) {
+        SQLiteDatabase target = other instanceof SQLiteDatabaseWrapper
+                ? ((SQLiteDatabaseWrapper) other).getFileDatabase()
+                : other;
+        fileDatabase.setInterruptOnBusy(target);
+    }
+
+    @Override
+    public int tryTransactionState() {
+        return fileDatabase.tryTransactionState();
     }
 }
