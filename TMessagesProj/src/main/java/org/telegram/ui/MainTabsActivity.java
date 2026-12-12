@@ -116,15 +116,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_SETTINGS = 3;
     private static final int INDEX_CALLS = 4;
     private static final int INDEX_PROFILE = 5;
+    private static final int INDEX_SAVED_CHANNELS = 6;
 
     /** The tabs left to right: News before Chats, Contacts after it (only one of the two is shown). */
-    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
+    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SAVED_CHANNELS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
 
     private int indexToPosition(int index) {
         switch (index) {
             case INDEX_CHATS: return positionChats();
             case INDEX_NEWS:
-            case INDEX_CONTACTS: return positionNewsOrContacts();
+            case INDEX_CONTACTS:
+            case INDEX_SAVED_CHANNELS: return positionNewsOrContacts();
             case INDEX_SETTINGS:
             case INDEX_CALLS: return POSITION_CALLS_OR_SETTINGS;
             default: return POSITION_PROFILE;
@@ -135,7 +137,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      * What the first two pages and the page at {@link #POSITION_CALLS_OR_SETTINGS} are now. Known from the constructor on:
      * {@link #prepareDialogsActivity} places Chats before the fragment is created.
      */
-    private boolean newsTabShown, callsTabShown;
+    private boolean newsTabShown, callsTabShown, savedChannelsTabShown;
     /** A News change came while the pager moved: it is applied at the scroll's end. */
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
@@ -147,7 +149,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
 
     private IUpdateLayout updateLayout;
-    private boolean dropContactsFragmentAfterPageScroll;
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
@@ -168,7 +169,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3SourceColor = new GlassSourceColor();
 
         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
-        newsTabShown = getMessagesController().newsFeedAllowed();
+        savedChannelsTabShown = shouldShowSavedChannelsTab();
+        newsTabShown = !savedChannelsTabShown && getMessagesController().newsFeedAllowed();
         callsTabShown = getMessagesController().callsTabShown();
 
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
@@ -341,7 +343,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsView == null || tabs[INDEX_CONTACTS] == null) {
             return;
         }
-        if (newsTabShown) {
+        if (newsTabShown || savedChannelsTabShown) {
             tabs[INDEX_CONTACTS].setCounter(null, true, false);
             return;
         }
@@ -374,10 +376,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
         tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
-        tabs = new GlassTabView[INDEX_PROFILE + 1];
+        tabs = new GlassTabView[INDEX_SAVED_CHANNELS + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
+        tabs[INDEX_SAVED_CHANNELS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.STAR, R.string.MainTabsSavedChannels);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
@@ -419,24 +422,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setViewVisible(view, true, false);
         }
         checkUi_optionalTabsVisible(false);
-
-        tabSavedChannels = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.STAR, R.string.MainTabsSavedChannels);
-        tabSavedChannels.setOnClickListener(v -> {
-            if (viewPager.isManualScrolling() || viewPager.isTouch()) {
-                return;
-            }
-            if (viewPager.getCurrentPosition() == positionNewsOrContacts()) {
-                final BaseFragment fragment = getCurrentVisibleFragment();
-                if (fragment instanceof TabFragmentDelegate) {
-                    ((TabFragmentDelegate) fragment).onParentScrollToTop();
-                }
-                return;
-            }
-            selectTab(positionNewsOrContacts(), true);
-            viewPager.scrollToPosition(positionNewsOrContacts());
-        });
-        tabsView.addView(tabSavedChannels, 2);
-        checkUi_savedChannelsTabVisible(SharedConfig.showSavedChannels && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.getOrDefault() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated(), false);
 
         selectTab(viewPager.getCurrentPosition(), false);
 
@@ -843,10 +828,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (viewPager != null) {
             final int currentPosition = viewPager.getCurrentPosition();
             checkReplacedFragments(true);
-            if (currentPosition != positionNewsOrContacts() && dropContactsFragmentAfterPageScroll) {
-                dropFragmentAtPosition(positionNewsOrContacts());
-                dropContactsFragmentAfterPageScroll = false;
-            }
             if (currentPosition != POSITION_PROFILE) {
                 dropFragmentAtPosition(POSITION_PROFILE);
             }
@@ -922,7 +903,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
         if (position == positionNewsOrContacts()) {
-            if (SharedConfig.showSavedChannels && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.getOrDefault() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated()) {
+            if (savedChannelsTabShown) {
                 Bundle args = new Bundle();
                 args.putBoolean("hasMainTabs", true);
                 return new SavedChannelsActivity(args);
@@ -974,16 +955,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     /* */
 
     public GlassTabView[] tabs;
-    private GlassTabView tabSavedChannels;
 
     public void selectTab(int position, boolean animated) {
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
-        if (tabSavedChannels != null) {
-            tabSavedChannels.setSelected(position == positionNewsOrContacts(), animated);
+    }
+
+    public void switchToChatsTab() {
+        if (viewPager != null && viewPager.getCurrentPosition() != positionChats()) {
+            viewPager.setPosition(positionChats());
+            selectTab(positionChats(), false);
         }
+        checkReplacedFragments(false);
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -991,10 +976,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int position = indexToPosition(index);
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
-        }
-        if (tabSavedChannels != null) {
-            final float visibility = Math.max(0, 1f - Math.abs(positionNewsOrContacts() - animatedPosition));
-            tabSavedChannels.setGestureSelectedOverride(visibility, allow);
         }
         tabsView.invalidate();
     }
@@ -1132,6 +1113,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (updateLayout != null) {
                 updateLayout.updateAppUpdateViews(currentAccount, false);
             }
+            checkOptionalTabs(false);
         } else if (id == NotificationCenter.cacheClearedByPtg) {
             if (updateLayout != null && updateLayout.isCancelIcon()) {
                 FileLoader.getInstance(SharedConfig.getUpdateAccountNum()).cancelLoadFile(SharedConfig.pendingPtgAppUpdate.document);
@@ -1147,15 +1129,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (id == NotificationCenter.needSetDayNightTheme) {
             clearAllHiddenFragments();
         } else if (id == NotificationCenter.savedChannelsButtonStateChanged) {
-            final boolean savedChannelsTabVisible = SharedConfig.showSavedChannels && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.getOrDefault() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated();
-            checkUi_savedChannelsTabVisible(savedChannelsTabVisible, true);
-            if (viewPager != null && viewPager.getCurrentPosition() == positionNewsOrContacts()) {
-                viewPager.scrollToPosition(positionChats());
-                selectTab(positionChats(), true);
-                dropContactsFragmentAfterPageScroll = true;
-            } else {
-                dropFragmentAtPosition(positionNewsOrContacts());
-            }
+            checkOptionalTabs();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
                 tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
@@ -1167,12 +1141,24 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private boolean shouldShowSavedChannelsTab() {
+        return SharedConfig.showSavedChannels
+                && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.get().orElse(false)
+                && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated();
+    }
+
     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
     private void checkOptionalTabs() {
-        final boolean news = getMessagesController().newsFeedAllowed();
+        checkOptionalTabs(true);
+    }
+
+    private void checkOptionalTabs(boolean allowAnimation) {
+        final boolean savedChannels = shouldShowSavedChannelsTab();
+        final boolean news = !savedChannels && getMessagesController().newsFeedAllowed();
         final boolean calls = getMessagesController().callsTabShown();
+        final boolean savedChannelsChanged = savedChannels != savedChannelsTabShown;
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
-        if (!newsChanged && !callsChanged) {
+        if (!savedChannelsChanged && !newsChanged && !callsChanged) {
             return;
         }
         if (destroyed) {
@@ -1184,6 +1170,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             optionalTabsPending = true;
             return;
         }
+        savedChannelsTabShown = savedChannels;
         newsTabShown = news;
         callsTabShown = calls;
         if (newsChanged) {
@@ -1195,9 +1182,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             replaceFragmentAtPosition[1] = replaceFirst;
             replaceFragmentAtPosition[positionNewsOrContacts()] = true;
         }
+        if (savedChannelsChanged) {
+            replaceFragmentAtPosition[positionNewsOrContacts()] = true;
+        }
         if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;
         if (fragmentView != null && tabsView != null) {
-            checkUi_optionalTabsVisible(fragmentView.isAttachedToWindow());
+            checkUi_optionalTabsVisible(allowAnimation && fragmentView.isAttachedToWindow());
             checkContactsTabBadge();
             if (newsChanged) selectTab(viewPager.getCurrentPosition(), false);
         }
@@ -1244,7 +1234,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private void checkUi_optionalTabsVisible(boolean animated) {
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
+            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown && !savedChannelsTabShown, animated);
+            tabsView.setViewVisible(tabs[INDEX_SAVED_CHANNELS], savedChannelsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);
         }
@@ -1348,13 +1339,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
-    }
-
-    private void checkUi_savedChannelsTabVisible(boolean savedChannelsTabVisible, boolean animated) {
-        if (tabsView != null && tabSavedChannels != null) {
-            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !savedChannelsTabVisible, animated);
-            tabsView.setViewVisible(tabSavedChannels, savedChannelsTabVisible, animated);
-        }
     }
 
     @Override
@@ -1536,9 +1520,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (tabsView != null) {
             tabsView.invalidate();
-        }
-        if (tabSavedChannels != null) {
-            tabSavedChannels.updateColorsLottie();
         }
         if (tabs != null) {
             for (GlassTabView tabView : tabs) {

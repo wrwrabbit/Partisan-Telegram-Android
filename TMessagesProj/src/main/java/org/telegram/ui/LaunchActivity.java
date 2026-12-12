@@ -8121,12 +8121,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                     if (!fragmentsStack.isEmpty() && fragmentsStack.get(fragmentsStack.size() - 1) instanceof MainTabsActivity) {
                         MainTabsActivity mainTabs = (MainTabsActivity) fragmentsStack.get(fragmentsStack.size() - 1);
-                        AndroidUtilities.runOnUIThread(() -> {
-                            if (mainTabs.viewPager != null && mainTabs.viewPager.getCurrentPosition() != 0) {
-                                mainTabs.viewPager.setPosition(0 /* POSITION_CHATS */);
-                                mainTabs.selectTab(0 /* POSITION_CHATS */, false);
-                            }
-                        });
+                        AndroidUtilities.runOnUIThread(mainTabs::switchToChatsTab);
                     }
                 });
             }
