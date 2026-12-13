@@ -864,7 +864,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 items.add(SettingCell.Factory.of(53, 0xFFE8503A, 0xFFCC3A22, R.drawable.settings_ptelegram_filled, getString(R.string.PartisanTelegramSettings), null));
             }
             if (org.telegram.messenger.partisan.Utils.needShowSavedChannels()
-                    && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showInSettings.getOrDefault()) {
+                    && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.savedChannelsShowInSettings.getOrDefault()) {
                 items.add(SettingCell.Factory.of(50, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_saved_channels_star, getString(R.string.SavedChannels), null));
             }
             items.add(UItem.asShadow(null));

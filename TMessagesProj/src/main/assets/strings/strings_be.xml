@@ -135,7 +135,7 @@
     <string name="SavedChannelsInSettings">У асноўных наладах</string>
     <string name="SavedChannelsInSettingsInfo">Паказвае пункт «Захаваныя каналы» на экране асноўных налад.</string>
     <string name="SavedChannelsAsTab">Замяніць укладку кантактаў</string>
-    <string name="SavedChannelsAsTabInfo">Замяняе ўкладку «Кантакты» на галоўным экране на ўкладку «Захаваныя каналы». Кнопка «Кантакты» пераносіцца ў меню спісу чатаў.</string>
+    <string name="SavedChannelsAsTabInfo">Замяняе ўкладку «Кантакты» або «Навіны» на галоўным экране на ўкладку «Захаваныя каналы». Калі заменена ўкладка «Навіны», яна пераносіцца ў меню спісу чатаў.</string>
     <string name="MainTabsSavedChannels">Захаваныя</string>
     <string name="ClearSavedChannels">Ачышчаць захаваныя каналы</string>
     <string name="OnScreenLockActionTitle">Дзеянне пры блакаваннi экрана</string>

@@ -136,7 +136,7 @@
     <string name="SavedChannelsInSettings">В основних налаштуваннях</string>
     <string name="SavedChannelsInSettingsInfo">Показує пункт «Збережені канали» на екрані основних налаштувань.</string>
     <string name="SavedChannelsAsTab">Замінити вкладку контактів</string>
-    <string name="SavedChannelsAsTabInfo">Замінює вкладку «Контакти» на головному екрані на вкладку «Збережені канали». Кнопка «Контакти» переміщується до меню списку чатів.</string>
+    <string name="SavedChannelsAsTabInfo">Замінює вкладку «Контакти» або «Новини» на головному екрані на вкладку «Збережені канали». Якщо замінено вкладку «Новини», вона переміщується до меню списку чатів.</string>
     <string name="MainTabsSavedChannels">Збережені</string>
     <string name="ClearSavedChannels">Очищати збережені канали</string>
     <string name="OnScreenLockActionTitle">Дії при блокуванні екрану</string>

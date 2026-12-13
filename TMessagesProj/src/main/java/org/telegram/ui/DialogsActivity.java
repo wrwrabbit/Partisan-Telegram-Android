@@ -14047,7 +14047,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             presentFragment(new ChatActivity(args));
         });
         if (!FakePasscodeUtils.isFakePasscodeActivated() && SharedConfig.showSavedChannels
-                && PartisanTelegramSettings.showInChatList.getOrDefault()) {
+                && PartisanTelegramSettings.savedChannelsShowAsTab.get().orElse(false)
+                && getMessagesController().newsFeedAllowed()) {
+            io.add(R.drawable.tabs_news_24, getString(R.string.NewsTitle), () -> {
+                Bundle args = new Bundle();
+                args.putBoolean("hasMainTabs", false);
+                presentFragment(new NewsActivity(args));
+            });
+        }
+        if (!FakePasscodeUtils.isFakePasscodeActivated() && SharedConfig.showSavedChannels
+                && PartisanTelegramSettings.savedChannelsShowInChatList.getOrDefault()) {
             io.add(R.drawable.menu_saved_channels, getString(R.string.SavedChannels), () -> {
                 presentFragment(new org.telegram.ui.SavedChannelsActivity(new Bundle()));
             });

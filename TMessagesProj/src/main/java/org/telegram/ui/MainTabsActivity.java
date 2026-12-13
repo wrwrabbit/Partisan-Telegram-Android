@@ -1143,7 +1143,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private boolean shouldShowSavedChannelsTab() {
         return SharedConfig.showSavedChannels
-                && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.showAsTab.get().orElse(false)
+                && org.telegram.messenger.partisan.settings.PartisanTelegramSettings.savedChannelsShowAsTab.get().orElse(false)
                 && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated();
     }
 

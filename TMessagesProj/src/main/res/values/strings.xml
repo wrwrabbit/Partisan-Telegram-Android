@@ -12314,7 +12314,7 @@
     <string name="SavedChannelsInSettings">In main settings</string>
     <string name="SavedChannelsInSettingsInfo">Shows a Saved Channels item in the main Settings screen.</string>
     <string name="SavedChannelsAsTab">Replace contacts tab</string>
-    <string name="SavedChannelsAsTabInfo">Replaces the Contacts tab on the main screen with a Saved Channels tab. The Contacts button moves to the chat list menu.</string>
+    <string name="SavedChannelsAsTabInfo">Replaces the Contacts or News tab on the main screen with a Saved Channels tab. If the News tab is replaced, it moves to the chat list menu.</string>
     <string name="MainTabsSavedChannels">Saved</string>
     <string name="ClearSavedChannels">Clear Saved Channels</string>
     <string name="OnScreenLockActionTitle">Action On Screen Lock</string>
