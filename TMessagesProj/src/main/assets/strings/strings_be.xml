@@ -412,4 +412,6 @@
     <string name="CancelDataTransfer">Адмяніць перанос дадзеных</string>
     <string name="PartisanUnsupportedMediaSetting">Партызанскае паведамленне-заглушка</string>
     <string name="PartisanUnsupportedMediaSettingInfo">Калі паведамленне не падтрымліваецца, будзе паказвацца паведамленне пра хуткі выхад Партызанскага Тэлеграма. Адключыце, каб паказваць стандартнае паведамленне.</string>
+    <string name="ShowNewsTab">Паказваць укладку «Навіны»</string>
+    <string name="ShowNewsTabInfo">Калі адключыць, укладка навін будзе заменена на ўкладку «Кантакты». Нават калі несапраўдны код блакіроўкі актываваны.</string>
 </resources>

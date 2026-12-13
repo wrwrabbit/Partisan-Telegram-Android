@@ -1128,7 +1128,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
             clearAllHiddenFragments();
-        } else if (id == NotificationCenter.savedChannelsButtonStateChanged) {
+        } else if (id == NotificationCenter.savedChannelsButtonStateChanged || id == NotificationCenter.newsTabStateChanged) {
             checkOptionalTabs();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
@@ -1261,6 +1261,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .addGlobal(NotificationCenter.appUpdateAvailable)
             .addGlobal(NotificationCenter.fakePasscodeActivated)
             .addGlobal(NotificationCenter.savedChannelsButtonStateChanged)
+            .addGlobal(NotificationCenter.newsTabStateChanged)
             .addGlobal(NotificationCenter.cacheClearedByPtg)
             .addGlobal(NotificationCenter.appUpdateLoading)
             .addGlobal(NotificationCenter.needSetDayNightTheme);

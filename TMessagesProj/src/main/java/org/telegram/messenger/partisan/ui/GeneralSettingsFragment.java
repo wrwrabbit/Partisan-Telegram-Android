@@ -3,14 +3,18 @@ package org.telegram.messenger.partisan.ui;
 import static org.telegram.messenger.LocaleController.getString;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.partisan.appmigration.AppMigrationActivity;
 import org.telegram.messenger.partisan.appmigration.AppMigrator;
 import org.telegram.messenger.partisan.appmigration.AppMigratorPreferences;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionActivity;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionUtils;
+import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.messenger.partisan.ui.items.AbstractViewItem;
 import org.telegram.messenger.partisan.ui.items.ButtonItem;
 import org.telegram.messenger.partisan.ui.items.DescriptionItem;
@@ -87,6 +91,16 @@ public class GeneralSettingsFragment extends PartisanBaseFragment {
                             SharedConfig.saveConfig();
                         }),
                 new DescriptionItem(this, getString(R.string.ShowVersionInfo)),
+                new ToggleItem(this,
+                        getString(R.string.ShowNewsTab),
+                        () -> PartisanTelegramSettings.showNewsTab.get().orElse(true),
+                        newValue -> {
+                            PartisanTelegramSettings.showNewsTab.set(newValue);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.newsTabStateChanged);
+                        })
+                        .addCondition(GeneralSettingsFragment::isNewsFeedAvailableForAnyAccount),
+                new DescriptionItem(this, getString(R.string.ShowNewsTabInfo))
+                        .addCondition(GeneralSettingsFragment::isNewsFeedAvailableForAnyAccount),
         };
     }
 
@@ -108,5 +122,16 @@ public class GeneralSettingsFragment extends PartisanBaseFragment {
     private static boolean canTransferDataToOtherPtg() {
         return AppMigrator.isNewerPtgInstalled(ApplicationLoader.applicationContext, false)
                 || AppMigratorPreferences.isMigrationToMaskedPtg();
+    }
+
+    private static boolean isNewsFeedAvailableForAnyAccount() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()
+                    && !FakePasscodeUtils.isHideAccount(a)
+                    && MessagesController.getInstance(a).isNewsFeedAllowedByServer()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

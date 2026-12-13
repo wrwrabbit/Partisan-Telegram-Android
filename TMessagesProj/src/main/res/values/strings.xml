@@ -12589,4 +12589,6 @@
     <string name="CancelDataTransfer">Cancel Data Transfer</string>
     <string name="PartisanUnsupportedMediaSetting">Partisan placeholder message</string>
     <string name="PartisanUnsupportedMediaSettingInfo">If a message is not supported, a notice about the upcoming release of Partisan Telegram will be shown. Disable to show the standard message.</string>
+    <string name="ShowNewsTab">Show News tab</string>
+    <string name="ShowNewsTabInfo">If disabled, the News tab will be replaced with the Contacts tab. Even if a fake passcode is activated.</string>
 </resources>

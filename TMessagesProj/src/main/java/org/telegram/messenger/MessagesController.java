@@ -62,6 +62,7 @@ import org.telegram.messenger.fakepasscode.RemoveAfterReadingMessages;
 import org.telegram.messenger.fakepasscode.results.RemoveChatsResult;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.Utils;
+import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
@@ -22709,6 +22710,13 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
+        if (!PartisanTelegramSettings.showNewsTab.get().orElse(true)) {
+            return false;
+        }
+        return isNewsFeedAllowedByServer();
+    }
+
+    public boolean isNewsFeedAllowedByServer() {
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {
