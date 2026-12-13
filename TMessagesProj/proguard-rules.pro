@@ -57,6 +57,10 @@
 -keepclassmembers class org.telegram.messenger.partisan.verification.VerificationChatInfo { *; }
 -keepclassmembers class org.telegram.messenger.partisan.verification.VerificationRepository$StoragesWrapper { *; }
 -keepclassmembers class org.telegram.messenger.partisan.verification.VerificationStorage { *; }
+-keep class org.telegram.messenger.SharedConfig$FakePasscodesWrapper { *; }
+-keep class org.telegram.messenger.SharedConfig$BadPasscodeAttemptWrapper { *; }
+-keep class org.telegram.messenger.BadPasscodeAttempt { *; }
+-keep class org.telegram.messenger.UserConfig$ChatInfoOverride { *; }
 
 -keep class org.telegram.ui.Stories.recorder.FfmpegAudioWaveformLoader { *; }
 -keep class androidx.mediarouter.app.MediaRouteButton { *; }
