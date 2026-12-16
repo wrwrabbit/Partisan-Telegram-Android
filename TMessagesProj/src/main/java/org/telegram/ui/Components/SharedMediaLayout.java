@@ -9708,7 +9708,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             oldDialogs.clear();
             oldDialogs.addAll(dialogs);
             dialogs.clear();
-            dialogs.addAll(controller.allDialogs);
+            final int currentAccount = profileActivity.getCurrentAccount();
+            for (int i = 0; i < controller.allDialogs.size(); i++) {
+                SavedMessagesController.SavedDialog dialog = controller.allDialogs.get(i);
+                if (!FakePasscodeUtils.isHideChat(dialog.dialogId, currentAccount)) {
+                    dialogs.add(dialog);
+                }
+            }
             if (notify) {
                 notifyDataSetChanged();
             }
@@ -9869,7 +9875,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             dialogs.clear();
             if (lastReaction == null) {
-                dialogs.addAll(MessagesController.getInstance(currentAccount).getSavedMessagesController().searchDialogs(query));
+                for (SavedMessagesController.SavedDialog dialog : MessagesController.getInstance(currentAccount).getSavedMessagesController().searchDialogs(query)) {
+                    if (!FakePasscodeUtils.isHideChat(dialog.dialogId, currentAccount)) {
+                        dialogs.add(dialog);
+                    }
+                }
             }
             for (int a = 0; a < mediaPages.length; a++) {
                 if (mediaPages[a].selectedType == TAB_SAVED_DIALOGS) {
