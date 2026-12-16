@@ -18996,6 +18996,7 @@ public class MessagesStorage extends BaseController {
     private void loadFilterCachedDialogsInternal(HashSet<Long> excludeDialogIds) {
         TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
             ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
+            ArrayList<EncryptedGroup> encryptedGroups = new ArrayList<>();
             SQLiteCursor cursor = null;
             try {
                 java.util.LinkedHashSet<Long> targetDids = new java.util.LinkedHashSet<>();
@@ -19042,6 +19043,7 @@ public class MessagesStorage extends BaseController {
                 HashSet<Long> dialogUsers = new HashSet<>();
                 ArrayList<Long> chatsToLoad = new ArrayList<>();
                 ArrayList<Integer> encryptedToLoad = new ArrayList<>();
+                ArrayList<Integer> encryptedGroupsToLoad = new ArrayList<>();
                 ArrayList<Long> emojiToLoad = new ArrayList<>();
                 LongSparseArray<SparseArray<ArrayList<TLRPC.Message>>> replyMessageOwners = new LongSparseArray<>();
                 LongSparseArray<ArrayList<Integer>> dialogReplyMessagesIds = new LongSparseArray<>();
@@ -19129,6 +19131,10 @@ public class MessagesStorage extends BaseController {
                         if (!encryptedToLoad.contains(encryptedChatId)) {
                             encryptedToLoad.add(encryptedChatId);
                         }
+                        EncryptedGroup dialogEncryptedGroup = getEncryptedGroupUtils().getOrLoadEncryptedGroupByEncryptedChatDialogId(dialogId);
+                        if (dialogEncryptedGroup != null && !encryptedGroupsToLoad.contains(dialogEncryptedGroup.getInternalId())) {
+                            encryptedGroupsToLoad.add(dialogEncryptedGroup.getInternalId());
+                        }
                     } else if (DialogObject.isUserDialog(dialogId)) {
                         if (!usersToLoad.contains(dialogId)) {
                             usersToLoad.add(dialogId);
@@ -19147,6 +19153,13 @@ public class MessagesStorage extends BaseController {
 
                 if (!encryptedToLoad.isEmpty()) {
                     getEncryptedChatsInternal(TextUtils.join(",", encryptedToLoad), encryptedChats, usersToLoad);
+                    List<Integer> allEncryptedGroupsToLoad = Stream.concat(encryptedToLoad.stream(), encryptedGroupsToLoad.stream())
+                            .distinct()
+                            .collect(Collectors.toList());
+                    if (!allEncryptedGroupsToLoad.isEmpty()) {
+                        encryptedGroups.addAll(getEncryptedGroupsInternal(
+                                String.format(Locale.US, "WHERE encrypted_group_id IN(%s)", TextUtils.join(",", allEncryptedGroupsToLoad)), null));
+                    }
                 }
                 if (!chatsToLoad.isEmpty()) {
                     getChatsInternal(TextUtils.join(",", chatsToLoad), dialogs.chats);
@@ -19168,11 +19181,12 @@ public class MessagesStorage extends BaseController {
                         fullUsers = loadUserInfos(fullUsersToLoad);
                     }
                 }
-                getMessagesController().processLoadedDialogs(dialogs, encryptedChats, fullUsers, 0, 0, dialogs.dialogs.size(), MessagesController.DIALOGS_LOAD_TYPE_FILTER_CACHE, false, false, true);
+                getMessagesController().processLoadedDialogs(dialogs, encryptedChats, fullUsers, 0, 0, dialogs.dialogs.size(), MessagesController.DIALOGS_LOAD_TYPE_FILTER_CACHE, false, false, true, encryptedGroups);
             } catch (Exception e) {
                 checkSQLException(e);
                 dialogs.dialogs.clear();
-                getMessagesController().processLoadedDialogs(dialogs, encryptedChats, null, 0, 0, 0, MessagesController.DIALOGS_LOAD_TYPE_FILTER_CACHE, false, false, true);
+                encryptedGroups.clear();
+                getMessagesController().processLoadedDialogs(dialogs, encryptedChats, null, 0, 0, 0, MessagesController.DIALOGS_LOAD_TYPE_FILTER_CACHE, false, false, true, encryptedGroups);
             } finally {
                 if (cursor != null) {
                     cursor.dispose();
