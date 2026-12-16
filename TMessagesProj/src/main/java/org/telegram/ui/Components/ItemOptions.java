@@ -2267,7 +2267,7 @@ public class ItemOptions {
             return;
         }
         if (menuOverlayShown && menuOverlay != null) {
-            menuOverlay.close(true);
+            menuOverlay.close(animated);
         } else if (actionBarPopupWindow != null) {
             actionBarPopupWindow.dismiss(animated);
         } else if (dismissListener != null) {

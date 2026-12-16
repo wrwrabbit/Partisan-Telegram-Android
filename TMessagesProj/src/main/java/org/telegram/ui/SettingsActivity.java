@@ -1064,17 +1064,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 org.telegram.messenger.partisan.Utils.sendLogcat(this);
                 break;
             case 52:
-                presentFragment(new org.telegram.ui.TesterSettingsFragment());
+                presentSettingFragment(new org.telegram.ui.TesterSettingsFragment());
                 break;
             case 101:
                 accountsExpanded = true;
                 listView.adapter.update(true);
                 break;
             case 50:
-                presentFragment(new org.telegram.ui.SavedChannelsActivity(new Bundle()));
+                presentSettingFragment(new org.telegram.ui.SavedChannelsActivity(new Bundle()));
                 break;
             case 53:
-                presentFragment(PTelegramSettingsFragment.checkLockAndCreateActivity());
+                presentSettingFragment(PTelegramSettingsFragment.checkLockAndCreateActivity());
                 break;
 
             case 20:

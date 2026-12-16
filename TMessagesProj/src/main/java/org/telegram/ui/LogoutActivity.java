@@ -290,7 +290,7 @@ public class LogoutActivity extends BaseFragment {
                         ThemeBind.textColor(view.getTextView(), Theme.key_text_RedRegular);
                         view.setText(getString(R.string.LogOutTitle), multiLogoutRow != -1);
                     } else if (position == multiLogoutRow) {
-                        view.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
+                        ThemeBind.textColor(view.getTextView(), Theme.key_text_RedRegular);
                         view.setText(LocaleController.getString("MultiLogOutTitle", R.string.MultiLogOutTitle), false);
                     }
                     break;
