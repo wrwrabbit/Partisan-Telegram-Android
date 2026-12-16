@@ -193,13 +193,13 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             if (shown != null) {
                 avatarDrawable.setInfo(currentAccount, shown);
                 avatarView.setForUserOrChat(shown, avatarDrawable);
-                title = shown.title;
+                title = UserConfig.getChatTitleOverride(currentAccount, shown);
             }
             subtitle = getString(R.string.TopicsPanelDirectMessages);
         } else if (chat != null) {
             avatarDrawable.setInfo(currentAccount, chat);
             avatarView.setForUserOrChat(chat, avatarDrawable);
-            title = chat.title;
+            title = UserConfig.getChatTitleOverride(currentAccount, chat);
             final TLRPC.ChatFull chatFull = controller.getChatFull(chat.id);
             final int members = chatFull != null && chatFull.participants_count > 0 ? chatFull.participants_count : chat.participants_count;
             subtitle = members > 0 ? LocaleController.formatPluralStringComma("Members", members) : getString(R.string.Topics);
@@ -208,7 +208,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             if (user != null) {
                 avatarDrawable.setInfo(currentAccount, user);
                 avatarView.setForUserOrChat(user, avatarDrawable);
-                title = UserObject.getUserName(user);
+                title = UserObject.getUserName(user, currentAccount);
             }
             subtitle = getString(R.string.Topics);
         }
@@ -570,10 +570,10 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             return getString(R.string.AnonymousForward);
         }
         if (savedDialogId >= 0) {
-            return UserObject.getUserName(controller.getUser(savedDialogId));
+            return UserObject.getUserName(controller.getUser(savedDialogId), currentAccount);
         }
         final TLRPC.Chat chat = controller.getChat(-savedDialogId);
-        return chat != null ? chat.title : "";
+        return chat != null ? UserConfig.getChatTitleOverride(currentAccount, chat) : "";
     }
 
     /** A saved chat opened from the sidebar has no menu of its own. */
@@ -1102,7 +1102,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         }
         final TLObject peer = getItemPeer(item);
         if (peer instanceof TLRPC.User) return UserObject.getUserName((TLRPC.User) peer);
-        if (peer instanceof TLRPC.Chat) return ((TLRPC.Chat) peer).title;
+        if (peer instanceof TLRPC.Chat) return UserConfig.getChatTitleOverride(currentAccount, (TLRPC.Chat) peer);
         return item.topic != null && item.topic.title != null ? item.topic.title : "";
     }
 
@@ -1305,10 +1305,10 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
             String name = null;
             if (fromId > 0) {
                 final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(fromId);
-                if (user != null) name = UserObject.getFirstName(user);
+                if (user != null) name = UserConfig.getChatTitleOverride(currentAccount, user.id, UserObject.getFirstName(user));
             } else if (fromId < 0 && fromId != dialogId) {
                 final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-fromId);
-                if (chat != null) name = chat.title;
+                if (chat != null) name = UserConfig.getChatTitleOverride(currentAccount, chat);
             }
             if (!TextUtils.isEmpty(name)) {
                 text = TextUtils.concat(name, ": ", text);
@@ -1419,7 +1419,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
                     iconView.setRoundRadius(dp(10));
                     iconView.setForUserOrChat(peer, avatarDrawable);
                     if (peer instanceof TLRPC.User) title = UserObject.getUserName((TLRPC.User) peer);
-                    else if (peer instanceof TLRPC.Chat) title = ((TLRPC.Chat) peer).title;
+                    else if (peer instanceof TLRPC.Chat) title = UserConfig.getChatTitleOverride(currentAccount, (TLRPC.Chat) peer);
                 } else if (topic.id == 1) {
                     iconView.setImageResource(R.drawable.msg_filled_general);
                     iconView.setColorFilter(new PorterDuffColorFilter(gray, PorterDuff.Mode.SRC_IN));

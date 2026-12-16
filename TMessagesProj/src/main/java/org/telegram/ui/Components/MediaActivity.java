@@ -23,7 +23,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -459,12 +458,12 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         } else if (DialogObject.isUserDialog(avatarDialogId)) {
             final TLRPC.User user = getMessagesController().getUser(avatarDialogId);
             if (user != null) {
-                title = user.self ? LocaleController.getString(R.string.SavedMessages) : ContactsController.formatName(user.first_name, user.last_name);
+                title = user.self ? LocaleController.getString(R.string.SavedMessages) : getUserConfig().getChatTitleOverride(user.id, ContactsController.formatName(user.first_name, user.last_name));
             }
         } else {
             final TLRPC.Chat chat = getMessagesController().getChat(-avatarDialogId);
             if (chat != null) {
-                title = chat.title;
+                title = getUserConfig().getChatTitleOverride(chat);
             }
         }
         return TextUtils.isEmpty(title) ? LocaleController.getString(R.string.SharedContentTitle) : title;

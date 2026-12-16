@@ -131,7 +131,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
             if (cell.accessibilityText == null || cell.accessibilityTextUnread != unread || cell.accessibilityTextContentUnread != contentUnread || cell.accessibilityTextFileSize != fileSize) {
                 SpannableStringBuilder sb = new SpannableStringBuilder();
                 if (cell.isChat && cell.currentUser != null && !cell.currentMessageObject.isOut()) {
-                    sb.append(UserObject.getUserName(cell.currentUser));
+                    sb.append(UserObject.getUserName(cell.currentUser, cell.currentAccount));
                     sb.setSpan(new ProfileSpan(cell.currentUser), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     final CharSequence adminText = cell.getAdminAccessibilityText();
                     if (!TextUtils.isEmpty(adminText)) {
@@ -233,7 +233,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 }
                 if (cell.lastPoll != null) {
                     sb.append(", ");
-                    sb.append(cell.lastPoll.question.text);
+                    sb.append(org.telegram.messenger.partisan.Utils.fixMessage(cell.lastPoll.question.text));
                     sb.append(", ");
                     String title;
                     if (cell.pollClosed) {
@@ -315,7 +315,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                                     TLRPC.User user = MessagesController.getInstance(cell.currentAccount).getUser(MessageObject.getPeerId(recentReaction.peer_id));
                                     isMe = UserObject.isUserSelf(user);
                                     if (user != null) {
-                                        userName = UserObject.getFirstName(user);
+                                        userName = org.telegram.messenger.UserConfig.getChatTitleOverride(cell.currentAccount, user.id, UserObject.getFirstName(user));
                                     }
                                 }
                             }
@@ -532,7 +532,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 if (cell.currentUser == null) {
                     return null;
                 }
-                String content = UserObject.getUserName(cell.currentUser);
+                String content = UserObject.getUserName(cell.currentUser, cell.currentAccount);
                 info.setText(content);
                 rect.set((int) cell.nameX, (int) cell.nameY, (int) (cell.nameX + cell.nameWidth), (int) (cell.nameY + (cell.nameLayout != null ? cell.nameLayout.getHeight() : 10)));
                 info.setBoundsInParent(rect);

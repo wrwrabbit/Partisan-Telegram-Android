@@ -278,7 +278,7 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
         updateSearchVisibility();
         TLRPC.Chat chat = getMessagesController().getChat(chatId);
         final CharSequence toast = chat == null ? null :
-            AndroidUtilities.replaceTags(LocaleController.formatString(R.string.NewsSettingsUnhidden, chat.title));
+            AndroidUtilities.replaceTags(LocaleController.formatString(R.string.NewsSettingsUnhidden, getUserConfig().getChatTitleOverride(chat)));
         if (count == 0) {
             // the last one: back to News Settings after the row collapses; the toast shows there
             final org.telegram.ui.ActionBar.BaseFragment previous = getParentLayout() != null && getParentLayout().getFragmentStack().size() > 1
@@ -339,7 +339,7 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
             CharSequence status = chat != null && chat.participants_count > 0
                 ? LocaleController.formatPluralStringComma("Subscribers", chat.participants_count)
                 : getString(R.string.ChannelPublic);
-            cell.setData(chat, chat != null ? chat.title : "", status, divider);
+            cell.setData(chat, chat != null ? org.telegram.messenger.UserConfig.getChatTitleOverride(UserConfig_currentAccount(listView), chat) : "", status, divider);
         }
 
         private static int UserConfig_currentAccount(UniversalRecyclerView listView) {

@@ -18221,7 +18221,7 @@ public class ChatActivity extends BaseFragment implements
         TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         titlePaint.setTextSize(dp(15));
         titlePaint.setTypeface(AndroidUtilities.bold());
-        CharSequence title = TextUtils.ellipsize(currentChat.title, titlePaint, dp(120), TextUtils.TruncateAt.END);
+        CharSequence title = TextUtils.ellipsize(getUserConfig().getChatTitleOverride(currentChat), titlePaint, dp(120), TextUtils.TruncateAt.END);
         CharSequence text = AndroidUtilities.replaceTags(LocaleController.formatString(stringId, title));
         int animation = 0;
         if (stringId == R.string.ChannelArchivedBulletin) {
@@ -36300,9 +36300,9 @@ public class ChatActivity extends BaseFragment implements
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
                 builder.setTitle(getString(R.string.StopLiveLocationAlertToTitle));
                 if (currentChat != null) {
-                    builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StopLiveLocationAlertToGroupText, currentChat.title)));
+                    builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StopLiveLocationAlertToGroupText, getUserConfig().getChatTitleOverride(currentChat))));
                 } else if (currentUser != null) {
-                    builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StopLiveLocationAlertToUserText, UserObject.getFirstName(currentUser))));
+                    builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StopLiveLocationAlertToUserText, getUserConfig().getChatTitleOverride(currentUser.id, UserObject.getFirstName(currentUser)))));
                 } else {
                     builder.setMessage(getString(R.string.StopLiveLocationAlertAllText));
                 }
