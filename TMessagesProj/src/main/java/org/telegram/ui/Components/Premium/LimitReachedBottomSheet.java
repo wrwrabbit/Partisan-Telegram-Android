@@ -45,6 +45,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.ChannelBoostsController;
 import org.telegram.messenger.ChatObject;
@@ -66,6 +67,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.AdminedChannelCell;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.GroupCreateUserCell;
@@ -321,9 +323,28 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
     private int requiredLvl = 0;
     private ButtonWithCounterView boostToUnlockGroupBtn;
 
+    private int fixedNavBarColor;
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        try {
+            if (navBarColorKey < 0 && navBarColor == fixedNavBarColor) {
+                final int color = Theme.getColor(Theme.key_dialogBackground, resourcesProvider);
+                if (color != navBarColor) {
+                    fixedNavBarColor = navBarColor = color;
+                    setOverlayNavBarColor(color);
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     public LimitReachedBottomSheet(BaseFragment fragment, Context context, int type, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         super(context, fragment, false, hasFixedSize(type), false, resourcesProvider);
         fixNavigationBar(Theme.getColor(Theme.key_dialogBackground, this.resourcesProvider));
+        fixedNavBarColor = navBarColor;
         this.parentFragment = fragment;
         this.currentAccount = currentAccount;
         this.type = type;
@@ -367,12 +388,12 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             actionBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             actionBtn.setTypeface(AndroidUtilities.bold());
             actionBtn.setText(premiumButtonView.getTextView().getText());
-            actionBtn.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider));
+            ThemeBind.textColor(actionBtn, Theme.key_featuredStickers_buttonText, resourcesProvider);
             actionBtn.setOnClickListener(v -> {
                 AndroidUtilities.addToClipboard(getBoostLink());
                 dismiss();
             });
-            actionBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 120)));
+            ThemeBind.selectorBackground(actionBtn, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 120)), ThemeBind.of(Theme.key_featuredStickers_addButton), ThemeBind.alpha(Theme.key_windowBackgroundWhite, 120), resourcesProvider);
         }
 
         if (type == TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS) {
@@ -460,7 +481,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     }
                 }
             };
-            divider.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+            ThemeBind.backgroundColor(divider, Theme.key_dialogBackground, resourcesProvider);
             containerView.addView(divider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 72, Gravity.BOTTOM, 0, 0, 0, 0));
         }
         containerView.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16 + backgroundPaddingLeft / AndroidUtilities.density, 0, 16 + backgroundPaddingLeft / AndroidUtilities.density, 12));
@@ -575,7 +596,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
                     ImageView imageView = new ImageView(getContext());
                     imageView.setImageResource(R.drawable.msg_arrow_avatar);
-                    imageView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon));
+                    ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, PorterDuff.Mode.SRC_ATOP);
                     frameLayout.addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
 
                     BackupImageView toAvatar = new BackupImageView(getContext());
@@ -588,7 +609,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         textView.setLetterSpacing(0.025f);
                     }
-                    textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                    ThemeBind.textColor(textView, Theme.key_dialogTextBlack);
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     containerLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 80, 24, 0));
 
@@ -993,7 +1014,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         alertDialog.show();
         TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
         if (button != null) {
-            button.setTextColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
+            ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
         }
     }
 
@@ -1120,9 +1141,9 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.boostByChannelCreated);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.boostedChannelByUser);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.didStartedMultiGiftsSelector);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.boostByChannelCreated);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.boostedChannelByUser);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didStartedMultiGiftsSelector);
     }
 
     @Override
@@ -1316,9 +1337,9 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                         textView.setLineSpacing(dp(3), 1.0f);
                         if (resourcesProvider instanceof DarkThemeResourceProvider) {
-                            textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+                            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
                         } else {
-                            textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                         }
                         textView.setGravity(Gravity.CENTER_HORIZONTAL);
                         textView.setOnClickListener(v -> BoostPagerBottomSheet.show(getBaseFragment(), dialogId, resourcesProvider));
@@ -1359,17 +1380,17 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         linkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
                         linkView.setSingleLine(true);
                         frameLayout.addView(linkView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 11, 0, 11, 0));
-                        linkView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Theme.getColor(Theme.key_graySection, resourcesProvider), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector, resourcesProvider), (int) (255 * 0.3f))));
-                        linkView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                        ThemeBind.selectorBackground(linkView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Theme.getColor(Theme.key_graySection, resourcesProvider), ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector, resourcesProvider), (int) (255 * 0.3f))), ThemeBind.of(Theme.key_graySection), ThemeBind.alpha(Theme.key_listSelector, (int) (255 * 0.3f)), resourcesProvider);
+                        ThemeBind.textColor(linkView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                         linkView.setOnClickListener(v -> {
                             AndroidUtilities.addToClipboard(getBoostLink());
                         });
                         if (statisticClickRunnable != null) {
                             ImageView imageView = new ImageView(getContext());
                             imageView.setImageResource(R.drawable.msg_stats);
-                            imageView.setColorFilter(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+                            ThemeBind.colorFilter(imageView, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
                             imageView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
-                            imageView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(20), 0, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector, resourcesProvider), (int) (255 * 0.3f))));
+                            ThemeBind.selectorBackground(imageView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(20), 0, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector, resourcesProvider), (int) (255 * 0.3f))), null, ThemeBind.alpha(Theme.key_listSelector, (int) (255 * 0.3f)), resourcesProvider);
                             frameLayout.addView(imageView, LayoutHelper.createFrame(40, 40, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 15, 0, 15, 0));
                             imageView.setOnClickListener(v -> {
                                 statisticClickRunnable.run();
@@ -1397,6 +1418,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         break;
                     case VIEW_TYPE_SHADOW:
                         view = new ShadowSectionCell(context, 12, Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+                        ThemeBind.backgroundColor(view, Theme.key_windowBackgroundGray, resourcesProvider);
                         break;
                     case VIEW_TYPE_HEADER_CELL:
                         view = new HeaderCell(context);
@@ -1690,47 +1712,47 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             } else if (type == TYPE_BOOSTS_FOR_CUSTOM_EMOJI_PACK) {
                 descriptionStr = LocaleController.formatString(
                         R.string.GroupNeedBoostsForCustomEmojiPackDescription,
-                        messagesController.groupEmojiStickersLevelMin
+                        messagesController.config.groupEmojiStickersLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_ADS) {
                 descriptionStr = LocaleController.formatString(
                         R.string.ChannelNeedBoostsForSwitchOffAdsDescription,
-                        messagesController.channelRestrictSponsoredLevelMin
+                        messagesController.config.channelRestrictSponsoredLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_AUTOTRANSLATION) {
                 descriptionStr = LocaleController.formatString(
                     R.string.ChannelNeedBoostsForAutotranslationDescription,
-                    messagesController.channelAutotranslationLevelMin
+                    messagesController.config.channelAutotranslationLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_EMOJI_STATUS) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForEmojiStatusDescription : R.string.ChannelNeedBoostsForEmojiStatusDescription,
-                        isGroup ? messagesController.groupEmojiStatusLevelMin : messagesController.channelEmojiStatusLevelMin
+                        isGroup ? messagesController.config.groupEmojiStatusLevelMin.get() : messagesController.config.channelEmojiStatusLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_WEAR_COLLECTIBLE) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForWearCollectiblesDescription : R.string.ChannelNeedBoostsForWearCollectiblesDescription,
-                        isGroup ? messagesController.groupEmojiStatusLevelMin : messagesController.channelEmojiStatusLevelMin
+                        isGroup ? messagesController.config.groupEmojiStatusLevelMin.get() : messagesController.config.channelEmojiStatusLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_REPLY_ICON) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForReplyIconDescription : R.string.ChannelNeedBoostsForReplyIconDescription,
-                        messagesController.channelBgIconLevelMin
+                        messagesController.config.channelBgIconLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_PROFILE_ICON) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForProfileIconDescription : R.string.ChannelNeedBoostsForProfileIconDescription,
-                        isGroup ? messagesController.groupProfileBgIconLevelMin : messagesController.channelProfileIconLevelMin
+                        isGroup ? messagesController.config.groupProfileBgIconLevelMin.get() : messagesController.config.channelProfileIconLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_WALLPAPER) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForWallpaperDescription : R.string.ChannelNeedBoostsForWallpaperDescription,
-                        isGroup ? messagesController.groupWallpaperLevelMin : messagesController.channelWallpaperLevelMin
+                        isGroup ? messagesController.config.groupWallpaperLevelMin.get() : messagesController.config.channelWallpaperLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_CUSTOM_WALLPAPER) {
                 descriptionStr = LocaleController.formatString(
                         isGroup ? R.string.GroupNeedBoostsForCustomWallpaperDescription : R.string.ChannelNeedBoostsForCustomWallpaperDescription,
-                        isGroup ? messagesController.groupCustomWallpaperLevelMin : messagesController.channelCustomWallpaperLevelMin
+                        isGroup ? messagesController.config.groupCustomWallpaperLevelMin.get() : messagesController.config.channelCustomWallpaperLevelMin.get()
                 );
             } else if (type == TYPE_BOOSTS_FOR_REACTIONS) {
                 descriptionStr = LocaleController.formatPluralString("ReactionReachLvlForReaction", requiredLvl, requiredLvl);
@@ -1862,14 +1884,14 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 title.setGravity(Gravity.CENTER);
                 title.setTypeface(AndroidUtilities.bold());
                 title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+                ThemeBind.textColor(title, Theme.key_dialogTextBlack, resourcesProvider);
                 title.setText(getString(R.string.InvitePremiumBlockedTitle));
                 addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                 TextView description = new TextView(context);
                 description.setGravity(Gravity.CENTER);
                 description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+                ThemeBind.textColor(description, Theme.key_dialogTextBlack, resourcesProvider);
                 addView(description, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 19));
 
                 final boolean calls = type == TYPE_CALL_RESTRICTED;
@@ -1939,7 +1961,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         }
                     };
                     or.setGravity(Gravity.CENTER);
-                    or.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+                    ThemeBind.textColor(or, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
                     or.setText(" " + getString(R.string.InvitePremiumBlockedOr) + " ");
                     or.setTextSize(14);
                     addView(or, LayoutHelper.createLinear(190, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 20));
@@ -1948,14 +1970,14 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     title.setGravity(Gravity.CENTER);
                     title.setTypeface(AndroidUtilities.bold());
                     title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                    title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+                    ThemeBind.textColor(title, Theme.key_dialogTextBlack, resourcesProvider);
                     title.setText(getString(R.string.InviteBlockedTitle));
                     addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                     description = new TextView(context);
                     description.setGravity(Gravity.CENTER);
                     description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                    description.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+                    ThemeBind.textColor(description, Theme.key_dialogTextBlack, resourcesProvider);
                     if (premiumInviteBlockedUsers.size() <= 1) {
                         description.setText(getString(R.string.InviteBlockedOneMessage));
                     } else {
@@ -2014,7 +2036,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 ImageView imageView = new ImageView(context);
                 imageView.setImageDrawable(ContextCompat.getDrawable(getContext(), R.drawable.large_boosts));
                 frameLayout.addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-                frameLayout.setBackground(Theme.createCircleDrawable(dp(79), Theme.getColor(Theme.key_featuredStickers_addButton)));
+                ThemeBind.fillBackground(frameLayout, Theme.createCircleDrawable(dp(79), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
                 addView(frameLayout, LayoutHelper.createLinear(79, 79, Gravity.CENTER_HORIZONTAL, 0, 23, 0, 0));
             }
 
@@ -2074,7 +2096,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 title.setText(getString(R.string.LimitReached));
             }
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
             title.setGravity(Gravity.CENTER);
 
             if (type == TYPE_BOOSTS_FOR_USERS || type == TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS || isMiniBoostBtnForAdminAvailable()) {
@@ -2098,7 +2120,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     rootLayout.setClipChildren(false);
 
                     FrameLayout frameLayout = new FrameLayout(getContext());
-                    frameLayout.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
+                    ThemeBind.fillBackground(frameLayout, Theme.createRoundRectDrawable(AndroidUtilities.dp(14), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)), ThemeBind.of(Theme.key_windowBackgroundGray), resourcesProvider);
                     BackupImageView backupImageView = new BackupImageView(getContext());
                     backupImageView.setRoundRadius(AndroidUtilities.dp(14));
                     TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
@@ -2114,7 +2136,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     textView.setMaxLines(1);
                     textView.setEllipsize(TextUtils.TruncateAt.END);
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                    textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                    ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                     frameLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 36, 0, 12, 0));
 
                     rootLayout.addView(frameLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 28, Gravity.BOTTOM, 18, 0, 18, 0));
@@ -2142,12 +2164,12 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             description.setLineSpacing(description.getLineSpacingExtra(), description.getLineSpacingMultiplier() * 1.1f);
             if (type == TYPE_BOOSTS_FOR_POSTING) {
                 if (resourcesProvider instanceof DarkThemeResourceProvider) {
-                    description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+                    ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
                 } else {
-                    description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                    ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                 }
             } else {
-                description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
             }
             if (type == TYPE_BOOSTS_FOR_USERS) {
                 addView(description, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, -2, 24, 17));
@@ -2183,7 +2205,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 title = new TextView(getContext());
                 title.setTypeface(AndroidUtilities.bold());
                 title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                 title.setGravity(Gravity.CENTER);
                 addView(title, titleIndex, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 22, 0, 0));
             }
@@ -2193,7 +2215,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setLineSpacing(description.getLineSpacingExtra(), description.getLineSpacingMultiplier() * 1.1f);
             description.setGravity(Gravity.CENTER_HORIZONTAL);
-            description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
             addView(description, descriptionIndex, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, -2, 24, 17));
         }
     }
@@ -2269,47 +2291,47 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         } else if (type == TYPE_BOOSTS_FOR_CUSTOM_EMOJI_PACK) {
             descriptionStr = LocaleController.formatString(
                     R.string.GroupNeedBoostsForCustomEmojiPackDescription,
-                    messagesController.groupEmojiStickersLevelMin
+                    messagesController.config.groupEmojiStickersLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_ADS) {
             descriptionStr = LocaleController.formatString(
                     R.string.ChannelNeedBoostsForSwitchOffAdsDescription,
-                    messagesController.channelRestrictSponsoredLevelMin
+                    messagesController.config.channelRestrictSponsoredLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_AUTOTRANSLATION) {
             descriptionStr = LocaleController.formatString(
                 R.string.ChannelNeedBoostsForAutotranslationDescription,
-                messagesController.channelAutotranslationLevelMin
+                messagesController.config.channelAutotranslationLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_EMOJI_STATUS) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForEmojiStatusDescription : R.string.ChannelNeedBoostsForEmojiStatusDescription,
-                    isGroup ? messagesController.groupEmojiStatusLevelMin : messagesController.channelEmojiStatusLevelMin
+                    isGroup ? messagesController.config.groupEmojiStatusLevelMin.get() : messagesController.config.channelEmojiStatusLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_WEAR_COLLECTIBLE) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForWearCollectiblesDescription : R.string.ChannelNeedBoostsForWearCollectiblesDescription,
-                    isGroup ? messagesController.groupEmojiStatusLevelMin : messagesController.channelEmojiStatusLevelMin
+                    isGroup ? messagesController.config.groupEmojiStatusLevelMin.get() : messagesController.config.channelEmojiStatusLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_REPLY_ICON) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForReplyIconDescription : R.string.ChannelNeedBoostsForReplyIconDescription,
-                    messagesController.channelBgIconLevelMin
+                    messagesController.config.channelBgIconLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_PROFILE_ICON) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForProfileIconDescription : R.string.ChannelNeedBoostsForProfileIconDescription,
-                    isGroup ? messagesController.groupProfileBgIconLevelMin : messagesController.channelProfileIconLevelMin
+                    isGroup ? messagesController.config.groupProfileBgIconLevelMin.get() : messagesController.config.channelProfileIconLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_WALLPAPER) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForWallpaperDescription : R.string.ChannelNeedBoostsForWallpaperDescription,
-                    isGroup ? messagesController.groupWallpaperLevelMin : messagesController.channelWallpaperLevelMin
+                    isGroup ? messagesController.config.groupWallpaperLevelMin.get() : messagesController.config.channelWallpaperLevelMin.get()
             );
         } else if (type == TYPE_BOOSTS_FOR_CUSTOM_WALLPAPER) {
             descriptionStr = LocaleController.formatString(
                     isGroup ? R.string.GroupNeedBoostsForCustomWallpaperDescription : R.string.ChannelNeedBoostsForCustomWallpaperDescription,
-                    isGroup ? messagesController.groupCustomWallpaperLevelMin : messagesController.channelCustomWallpaperLevelMin
+                    isGroup ? messagesController.config.groupCustomWallpaperLevelMin.get() : messagesController.config.channelCustomWallpaperLevelMin.get()
             );
         }
         if (descriptionStr != null) {
@@ -2388,57 +2410,57 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
     private static LimitParams getLimitParams(int type, int currentAccount) {
         LimitParams limitParams = new LimitParams();
         if (type == TYPE_PIN_DIALOGS) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).dialogFiltersPinnedLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).dialogFiltersPinnedLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersPinnedLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersPinnedLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_pin;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedPinDialogs", R.string.LimitReachedPinDialogs, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedPinDialogsPremium", R.string.LimitReachedPinDialogsPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedPinDialogsLocked", R.string.LimitReachedPinDialogsLocked, limitParams.defaultLimit);
         } else if (type == TYPE_PIN_SAVED_DIALOGS) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).savedDialogsPinnedLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).savedDialogsPinnedLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.savedDialogsPinnedLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.savedDialogsPinnedLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_pin;
             limitParams.descriptionStr = LocaleController.formatString(R.string.LimitReachedPinSavedDialogs, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString(R.string.LimitReachedPinSavedDialogsPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString(R.string.LimitReachedPinSavedDialogsLocked, limitParams.defaultLimit);
         } else if (type == TYPE_PUBLIC_LINKS) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).publicLinksLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).publicLinksLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.publicLinksLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.publicLinksLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_links;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedPublicLinks", R.string.LimitReachedPublicLinks, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedPublicLinksPremium", R.string.LimitReachedPublicLinksPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedPublicLinksLocked", R.string.LimitReachedPublicLinksLocked, limitParams.defaultLimit);
         } else if (type == TYPE_FOLDER_INVITES) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).chatlistInvitesLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).chatlistInvitesLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.chatlistInvitesLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.chatlistInvitesLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_links;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedFolderLinks", R.string.LimitReachedFolderLinks, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedFolderLinksPremium", R.string.LimitReachedFolderLinksPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedFolderLinksLocked", R.string.LimitReachedFolderLinksLocked, limitParams.defaultLimit);
         } else if (type == TYPE_SHARED_FOLDERS) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).chatlistJoinedLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).chatlistJoinedLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.chatlistJoinedLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.chatlistJoinedLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_folder;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedSharedFolders", R.string.LimitReachedSharedFolders, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedSharedFoldersPremium", R.string.LimitReachedSharedFoldersPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedSharedFoldersLocked", R.string.LimitReachedSharedFoldersLocked, limitParams.defaultLimit);
         } else if (type == TYPE_FOLDERS) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).dialogFiltersLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).dialogFiltersLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_folder;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedFolders", R.string.LimitReachedFolders, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedFoldersPremium", R.string.LimitReachedFoldersPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedFoldersLocked", R.string.LimitReachedFoldersLocked, limitParams.defaultLimit);
         } else if (type == TYPE_CHATS_IN_FOLDER) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).dialogFiltersChatsLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_chats;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedChatInFolders", R.string.LimitReachedChatInFolders, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedChatInFoldersPremium", R.string.LimitReachedChatInFoldersPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedChatInFoldersLocked", R.string.LimitReachedChatInFoldersLocked, limitParams.defaultLimit);
         } else if (type == TYPE_TO0_MANY_COMMUNITIES) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).channelsLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).channelsLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.channelsLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.channelsLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_groups;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedCommunities", R.string.LimitReachedCommunities, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedCommunitiesPremium", R.string.LimitReachedCommunitiesPremium, limitParams.premiumLimit);
@@ -2465,29 +2487,29 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             limitParams.descriptionStrPremium = "";
             limitParams.descriptionStrLocked = "";
         } else if (type == TYPE_STORIES_COUNT) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).storyExpiringLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).storyExpiringLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.storyExpiringLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.storyExpiringLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_stories;
             limitParams.descriptionStr = LocaleController.formatPluralStringComma("LimitReachedStoriesCount2First", limitParams.defaultLimit) + "\n" + LocaleController.formatPluralStringComma("LimitReachedStoriesCount2Second", limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatPluralStringComma("LimitReachedStoriesCount2Premium", limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatPluralStringComma("LimitReachedStoriesCount2Premium", limitParams.defaultLimit);
         } else if (type == TYPE_STORIES_WEEK) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).storiesSentWeeklyLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).storiesSentWeeklyLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.storiesSentWeeklyLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.storiesSentWeeklyLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_stories;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedStoriesWeekly", R.string.LimitReachedStoriesWeekly, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedStoriesWeeklyPremium", R.string.LimitReachedStoriesWeeklyPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedStoriesWeeklyPremium", R.string.LimitReachedStoriesWeeklyPremium, limitParams.defaultLimit);
         } else if (type == TYPE_STORIES_MONTH) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).storiesSentMonthlyLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).storiesSentMonthlyLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.storiesSentMonthlyLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.storiesSentMonthlyLimitPremium.get();
             limitParams.icon = R.drawable.msg_limit_stories;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedStoriesMonthly", R.string.LimitReachedStoriesMonthly, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedStoriesMonthlyPremium", R.string.LimitReachedStoriesMonthlyPremium, limitParams.premiumLimit);
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedStoriesMonthlyPremium", R.string.LimitReachedStoriesMonthlyPremium, limitParams.defaultLimit);
         } else if (type == TYPE_BOOSTS_FOR_POSTING || type == TYPE_BOOSTS_FOR_REMOVE_RESTRICTIONS || type == TYPE_BOOSTS_FOR_COLOR || type == TYPE_BOOSTS_FOR_PROFILE_COLOR || type == TYPE_BOOSTS_FOR_REPLY_ICON || type == TYPE_BOOSTS_FOR_PROFILE_ICON || type == TYPE_BOOSTS_FOR_EMOJI_STATUS || type == TYPE_BOOSTS_FOR_ADS || type == TYPE_BOOSTS_FOR_AUTOTRANSLATION || type == TYPE_BOOSTS_FOR_CUSTOM_EMOJI_PACK || type == TYPE_BOOSTS_FOR_WALLPAPER || type == TYPE_BOOSTS_FOR_CUSTOM_WALLPAPER || type == TYPE_BOOSTS_FOR_USERS || type == TYPE_BOOSTS_FOR_REACTIONS || type == TYPE_BOOSTS_FOR_WEAR_COLLECTIBLE) {
-            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).storiesSentMonthlyLimitDefault;
-            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).storiesSentMonthlyLimitPremium;
+            limitParams.defaultLimit = MessagesController.getInstance(currentAccount).config.storiesSentMonthlyLimitDefault.get();
+            limitParams.premiumLimit = MessagesController.getInstance(currentAccount).config.storiesSentMonthlyLimitPremium.get();
             limitParams.icon = R.drawable.filled_limit_boost;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedStoriesMonthly", R.string.LimitReachedStoriesMonthly, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedStoriesMonthlyPremium", R.string.LimitReachedStoriesMonthlyPremium, limitParams.premiumLimit);
@@ -2561,7 +2583,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             if (type != TYPE_BOOSTS_FOR_USERS || ChatObject.hasAdminRights(getChat())) {
                 topPadding = .24f;
                 linkRow = rowCount++;
-                if (MessagesController.getInstance(currentAccount).giveawayGiftsPurchaseAvailable) {
+                if (MessagesController.getInstance(currentAccount).config.giveawayGiftsPurchaseAvailable.get()) {
                     bottomRow = rowCount++;
                 }
             }
@@ -2652,7 +2674,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         alertDialog.show();
         TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
         if (button != null) {
-            button.setTextColor(Theme.getColor(Theme.key_text_RedBold, resourcesProvider));
+            ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
         }
     }
 
@@ -2750,19 +2772,19 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             maxlvl = Math.max(maxlvl, m.peerColors != null ? m.peerColors.maxLevel(isGroup()) : 0);
             maxlvl = Math.max(maxlvl, m.profilePeerColors != null ? m.profilePeerColors.maxLevel(isGroup()) : 0);
             if (isGroup()) {
-                maxlvl = Math.max(maxlvl, m.groupTranscribeLevelMin);
-                maxlvl = Math.max(maxlvl, m.groupWallpaperLevelMin);
-                maxlvl = Math.max(maxlvl, m.groupCustomWallpaperLevelMin);
-                maxlvl = Math.max(maxlvl, m.groupEmojiStatusLevelMin);
-                maxlvl = Math.max(maxlvl, m.groupProfileBgIconLevelMin);
+                maxlvl = Math.max(maxlvl, m.config.groupTranscribeLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.groupWallpaperLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.groupCustomWallpaperLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.groupEmojiStatusLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.groupProfileBgIconLevelMin.get());
             } else {
-                maxlvl = Math.max(maxlvl, m.channelBgIconLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelProfileIconLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelEmojiStatusLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelWallpaperLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelCustomWallpaperLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelRestrictSponsoredLevelMin);
-                maxlvl = Math.max(maxlvl, m.channelAutotranslationLevelMin);
+                maxlvl = Math.max(maxlvl, m.config.channelBgIconLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelProfileIconLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelEmojiStatusLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelWallpaperLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelCustomWallpaperLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelRestrictSponsoredLevelMin.get());
+                maxlvl = Math.max(maxlvl, m.config.channelAutotranslationLevelMin.get());
             }
         }
 
@@ -2781,7 +2803,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         ArrayList<BoostFeature> list = new ArrayList<>();
         final MessagesController m = MessagesController.getInstance(currentAccount);
         if (m == null) return list;
-        if (!isGroup && level >= m.channelAutotranslationLevelMin) {
+        if (!isGroup && level >= m.config.channelAutotranslationLevelMin.get()) {
             list.add(BoostFeature.of(R.drawable.menu_feature_translate, R.string.BoostFeatureAutotranslation));
         }
         list.add(BoostFeature.of(R.drawable.menu_feature_stories, "BoostFeatureStoriesPerDay", level).asIncremental());
@@ -2796,31 +2818,31 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         if (!isGroup && nameColorsAvailable > 0) {
             list.add(BoostFeature.of(R.drawable.menu_feature_links, "BoostFeatureReplyColor", nameColorsAvailable));
         }
-        if (!isGroup && level >= m.channelBgIconLevelMin) {
+        if (!isGroup && level >= m.config.channelBgIconLevelMin.get()) {
             list.add(BoostFeature.of(R.drawable.menu_feature_links2, R.string.BoostFeatureReplyIcon));
         }
         if (profileColorsAvailable > 0) {
             list.add(BoostFeature.of(R.drawable.menu_feature_color_profile, isGroup ? "BoostFeatureProfileColorGroup" : "BoostFeatureProfileColor", profileColorsAvailable));
         }
-        if (isGroup && level >= m.groupEmojiStickersLevelMin) {
+        if (isGroup && level >= m.config.groupEmojiStickersLevelMin.get()) {
             list.add(BoostFeature.of(R.drawable.menu_feature_pack, R.string.BoostFeatureCustomEmojiPack));
         }
-        if ((!isGroup && level >= m.channelProfileIconLevelMin) || (isGroup && level >= m.groupProfileBgIconLevelMin)) {
+        if ((!isGroup && level >= m.config.channelProfileIconLevelMin.get()) || (isGroup && level >= m.config.groupProfileBgIconLevelMin.get())) {
             list.add(BoostFeature.of(R.drawable.menu_feature_cover, isGroup ? R.string.BoostFeatureProfileIconGroup : R.string.BoostFeatureProfileIcon));
         }
-        if (isGroup && level >= m.groupTranscribeLevelMin) {
+        if (isGroup && level >= m.config.groupTranscribeLevelMin.get()) {
             list.add(BoostFeature.of(R.drawable.menu_feature_voice, R.string.BoostFeatureVoiceToTextConversion));
         }
-        if ((!isGroup && level >= m.channelEmojiStatusLevelMin) || (isGroup && level >= m.groupEmojiStatusLevelMin)) {
+        if ((!isGroup && level >= m.config.channelEmojiStatusLevelMin.get()) || (isGroup && level >= m.config.groupEmojiStatusLevelMin.get())) {
             list.add(BoostFeature.of(R.drawable.menu_feature_status, R.string.BoostFeatureEmojiStatuses, "1000+"));
         }
-        if ((!isGroup && level >= m.channelWallpaperLevelMin) || (isGroup && level >= m.groupWallpaperLevelMin)) {
+        if ((!isGroup && level >= m.config.channelWallpaperLevelMin.get()) || (isGroup && level >= m.config.groupWallpaperLevelMin.get())) {
             list.add(BoostFeature.of(R.drawable.menu_feature_wallpaper, isGroup ? "BoostFeatureBackgroundGroup" : "BoostFeatureBackground", 8));
         }
-        if ((!isGroup && level >= m.channelCustomWallpaperLevelMin) || (isGroup && level >= m.groupCustomWallpaperLevelMin)) {
+        if ((!isGroup && level >= m.config.channelCustomWallpaperLevelMin.get()) || (isGroup && level >= m.config.groupCustomWallpaperLevelMin.get())) {
             list.add(BoostFeature.of(R.drawable.menu_feature_custombg, isGroup ? R.string.BoostFeatureCustomBackgroundGroup : R.string.BoostFeatureCustomBackground));
         }
-        if ((!isGroup && level >= m.channelRestrictSponsoredLevelMin)) {
+        if ((!isGroup && level >= m.config.channelRestrictSponsoredLevelMin.get())) {
             list.add(BoostFeature.of(R.drawable.menu_feature_noads, R.string.BoostFeatureSwitchOffAds));
         }
         Collections.reverse(list);
@@ -2847,12 +2869,12 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
 
             imageView = new ImageView(context);
             imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            imageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_premiumGradient1, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            ThemeBind.colorFilter(imageView, Theme.key_premiumGradient1, resourcesProvider, PorterDuff.Mode.SRC_IN);
             addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), 24, 0, 24, 0));
 
             textView = new SimpleTextView(context);
             textView.setWidthWrapContent(true);
-            textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+            ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
             textView.setTextSize(14);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), LocaleController.isRTL ? 30 : 60, 0, LocaleController.isRTL ? 60 : 30, 0));
 

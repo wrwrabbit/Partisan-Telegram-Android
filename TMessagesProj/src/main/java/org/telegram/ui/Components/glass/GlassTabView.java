@@ -52,7 +52,7 @@ import me.vkryl.android.AnimatorUtils;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
-public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, FactorAnimator.Target {
+public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, FactorAnimator.Target, Theme.Colorable {
     private final TextView textView;
     private final RLottieImageView imageView;
     private BackupImageView backupImageView;
@@ -244,14 +244,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     @Override
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_IS_SELECTED) {
-            updateColors();
+            applyColors();
         }
         invalidate();
     }
 
     private boolean needUpdateBackupViewColor;
 
-    private void updateColors() {
+    private void applyColors() {
         final int color = ColorUtils.blendARGB(colorDefault, colorSelected, isSelectedAnimator.getFloatValue());
         final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, isSelectedAnimator.getFloatValue());
 
@@ -264,11 +264,28 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setTextColor(colorText);
     }
 
+    @Override
+    public void updateColors() {
+        // every theme frame: applyColors allocates a color filter, so only when a color changed
+        if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
+            colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
+            colorSelectedText != Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider)) {
+            updateColorsLottie();
+        }
+    }
+
+    @Override
+    public void addColorKeys(java.util.HashSet<Integer> colors) {
+        colors.add(Theme.key_glass_tabUnselected);
+        colors.add(Theme.key_glass_tabSelected);
+        colors.add(Theme.key_glass_tabSelectedText);
+    }
+
     public void updateColorsLottie() {
         colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        updateColors();
+        applyColors();
         invalidate();
     }
 
@@ -276,6 +293,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean lastIsSelected;
     private int lastIconAnimationRaw;
     private long lastBotIconId;
+    /**
+     * The attach strip's tabs (views that are rebound and re-attached): a state set without an animation shows its
+     * final frame at once and never plays, also when the view is attached again.
+     */
+    private boolean iconJumpsWithoutAnimation;
+    /** The icon rests at the final frame of the selected state {@code restingSelected} (see showIconStateNow). */
+    private boolean iconAtRest;
+    private boolean restingSelected;
 
     private void checkPlayAnimation(boolean animated) {
         final boolean isSelected = isSelectedAnimator.getValue();
@@ -302,7 +327,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             } else {
                 backupImageView.clearImage();
             }
-            updateColors();
+            applyColors();
             return;
         }
 
@@ -312,9 +337,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
         if (tabAnimation.iconStatic != -1) {
             imageView.setImageResource(tabAnimation.iconStatic);
-            updateColors();
+            applyColors();
             return;
         }
+
+        if (!animated && iconJumpsWithoutAnimation) {
+            showIconStateNow(isSelected);
+            return;
+        }
+        iconAtRest = false;
 
         final int animationToSet = isSelected ?
             tabAnimation.iconToFilled : tabAnimation.iconToOutline;
@@ -397,6 +428,46 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    /**
+     * The icon at the final frame of {@code selected}'s state, at once: a running animation stops, nothing plays (also
+     * not when the view is attached again). Only the state shown decides the frame, never what the view showed before.
+     */
+    private void showIconStateNow(boolean selected) {
+        final RLottieDrawable shown = imageView.getAnimatedDrawable();
+        if (iconAtRest && restingSelected == selected && shown != null && !shown.isRunning()) {
+            imageView.stopAnimation();
+            return;
+        }
+        final int res = selected ? tabAnimation.iconToFilled : tabAnimation.iconToOutline;
+        // a new drawable: no frame of an animation that ran on the old one can land after this
+        imageView.clearAnimationDrawable();
+        imageView.setAnimation(res, 24, 24);
+        imageView.stopAnimation();
+        final RLottieDrawable drawable = imageView.getAnimatedDrawable();
+        if (drawable != null) {
+            final int end = (int) (drawable.getFramesCount() * 0.99f);
+            final int frame;
+            if (tabAnimation.endFrameMid != -1) {
+                frame = selected ? tabAnimation.endFrameMid : 0;
+            } else if (tabAnimation.iconToFilled != tabAnimation.iconToOutline) {
+                // each file ends at its state
+                frame = end;
+            } else {
+                frame = selected ? end : 0;
+            }
+            drawable.setPlayInDirectionOfCustomEndFrame(false);
+            drawable.setCustomEndFrame(frame);
+            if (frame > 0) {
+                drawable.setCurrentFrame(frame, false);
+            }
+        }
+        lastIconAnimationRaw = res;
+        lastIsSelected = selected;
+        iconAtRest = true;
+        restingSelected = selected;
+        applyColors();
+    }
+
     public static GlassTabView createMainTab(Context context, Theme.ResourcesProvider resourcesProvider, TabAnimation tabAnimation, @StringRes int stringRes) {
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
@@ -407,7 +478,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.updateColors();
+        tab.applyColors();
         return tab;
     }
 
@@ -428,7 +499,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.updateColors();
+        tab.applyColors();
         return tab;
     }
 
@@ -441,6 +512,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public static GlassTabView createAttachTab(Context context, Theme.ResourcesProvider resourcesProvider) {
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
+        tab.iconJumpsWithoutAnimation = true;
         tab.selfMeasure = true;
         tab.textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         tab.textView.setPadding(dp(8), 0, dp(8), 0);
@@ -449,7 +521,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.updateColors();
+        tab.applyColors();
         return tab;
     }
 
@@ -466,7 +538,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.updateColors();
+        tab.applyColors();
         return tab;
     }
 
@@ -544,6 +616,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public enum TabAnimation {
         CONTACTS(R.raw.tab_contacts),
+        NEWS(R.raw.tab_news),
         CALLS(R.raw.tab_calls),
         CHATS(R.raw.tab_chats),
         SETTINGS(R.raw.tab_settings),
@@ -568,7 +641,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         GRAM(R.raw.gram, R.raw.gram_reverse),
 
         BOOSTS(R.raw.boosts, 25, 49),
-        MONETIZATION(R.raw.monetize, 19, 45);
+        MONETIZATION(R.raw.monetize, 19, 45),
+        STORIES_SAVED(R.raw.msg_stories_saved, 20, 40),
+        STORIES_ARCHIVE(R.raw.msg_stories_archive);
 
         public final @RawRes int iconToFilled;
         public final @RawRes int iconToOutline;
@@ -619,6 +694,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tabAnimationBot = null;
         lastIconAnimationRaw = 0;
         lastBotIconId = 0;
+        iconAtRest = false;
         imageView.clearAnimationDrawable();
         checkPlayAnimation(false);
     }
@@ -645,7 +721,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         backupImageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
         needUpdateBackupViewColor = true;
         checkPlayAnimation(false);
-        updateColors();
+        applyColors();
         invalidate();
     }
 

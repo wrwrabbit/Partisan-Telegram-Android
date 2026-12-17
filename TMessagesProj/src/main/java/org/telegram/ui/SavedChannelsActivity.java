@@ -119,8 +119,8 @@ import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.capture.IBlur3Hash;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
+import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.inset.WindowInsetsStateHolder;
@@ -381,12 +381,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             super(context);
         }
 
-        @Override
-        public void invalidateBlur() {
-            super.invalidateBlur();
-            blur3_InvalidateBlur();
-        }
-
         public int getActionBarFullHeight() {
             float h = actionBar.getHeight();
             return (int) h;
@@ -402,9 +396,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child == blurredView) {
                 return true;
-            }
-            if (SizeNotifierFrameLayout.drawingBlur) {
-                return super.drawChild(canvas, child, drawingTime);
             }
             boolean result;
             if (child == viewPage || child == topPanelLayout) {
@@ -442,8 +433,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             return result;
         }
 
-        @Override
-        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
+        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;
@@ -518,11 +508,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             if (!hasMainTabs) {
                 AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
             }
-        }
-
-        @Override
-        protected boolean invalidateOptimized() {
-            return true;
         }
 
         private boolean wasPortrait;
@@ -1218,11 +1203,11 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     public SavedChannelsActivity(Bundle args) {
         super(args);
 
-        iBlur3SourceColor = new BlurredBackgroundSourceColor();
+        iBlur3SourceColor = new GlassSourceColor();
         iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
-            iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
+            iBlur3SourceGlassFrosted = new GlassSourceRenderNode(null);
             iBlur3SourceGlassFrosted.setupRenderer(new RenderNodeWithHash.Renderer() {
                 @Override
                 public void renderNodeCalculateHash(IBlur3Hash hash) {
@@ -1243,7 +1228,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
                 }
             });
 
-            iBlur3SourceGlass = new BlurredBackgroundSourceRenderNode(null);
+            iBlur3SourceGlass = new GlassSourceRenderNode(null);
             iBlur3SourceGlass.setupRenderer(new RenderNodeWithHash.Renderer() {
                 @Override
                 public void renderNodeCalculateHash(IBlur3Hash hash) {
@@ -1654,9 +1639,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                    if (contentView != null) {
-                        contentView.updateBlurContent();
-                    }
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
@@ -1859,7 +1841,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             FilesMigrationService.checkBottomSheet(this);
         }
-        actionBar.setDrawBlurBackground(contentView);
+        actionBar.setDrawBlurBackground(((ContentView) fragmentView)::drawBlurRect);
 
         dialogsActivityStatusLayout = new DialogsActivityStatusLayout(context);
         // contentView.addView(dialogsActivityStatusLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
@@ -3878,9 +3860,9 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     private ViewPositionWatcher viewPositionWatcher;
 
     private final @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;
-    private final @Nullable BlurredBackgroundSourceRenderNode iBlur3SourceGlassFrosted;
-    private final @Nullable BlurredBackgroundSourceRenderNode iBlur3SourceGlass;
-    private final @NonNull BlurredBackgroundSourceColor iBlur3SourceColor;
+    private final @Nullable GlassSourceRenderNode iBlur3SourceGlassFrosted;
+    private final @Nullable GlassSourceRenderNode iBlur3SourceGlass;
+    private final @NonNull GlassSourceColor iBlur3SourceColor;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryFrostedLiquidGlass;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryBlur;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryLiquidGlass;
@@ -3941,7 +3923,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     @Override
-    public BlurredBackgroundSourceRenderNode getGlassSource() {
+    public GlassSourceRenderNode getGlassSource() {
         return iBlur3SourceGlass;
     }
 

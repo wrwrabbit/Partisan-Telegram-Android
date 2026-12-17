@@ -36,6 +36,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -43,13 +44,14 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScrollSlidingTextTabStrip;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 public class DialogOrContactPickerActivity extends BaseFragment {
 
     private static class ViewPage extends FrameLayout {
         private BaseFragment parentFragment;
         private FrameLayout fragmentView;
-        private ActionBar actionBar;
+        private View actionBar;
         private RecyclerListView listView;
         private RecyclerListView listView2;
         private int selectedType;
@@ -142,7 +144,7 @@ public class DialogOrContactPickerActivity extends BaseFragment {
             @Override
             public void onSearchExpand() {
                 dialogsActivity.getActionBar().openSearchField("", false);
-                contactsActivity.getActionBar().openSearchField("", false);
+                contactsActivity.getSimpleActionBar().openSearchField("", false);
                 searchItem.getSearchField().requestFocus();
 
             }
@@ -150,13 +152,13 @@ public class DialogOrContactPickerActivity extends BaseFragment {
             @Override
             public void onSearchCollapse() {
                 dialogsActivity.getActionBar().closeSearchField(false);
-                contactsActivity.getActionBar().closeSearchField(false);
+                contactsActivity.getSimpleActionBar().closeSearchField(false);
             }
 
             @Override
             public void onTextChanged(EditText editText) {
                 dialogsActivity.getActionBar().setSearchFieldText(editText.getText().toString());
-                contactsActivity.getActionBar().setSearchFieldText(editText.getText().toString());
+                contactsActivity.getSimpleActionBar().setSearchFieldText(editText.getText().toString());
             }
         });
         searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
@@ -255,12 +257,15 @@ public class DialogOrContactPickerActivity extends BaseFragment {
                         continue;
                     }
                     if (viewPages[a].listView != null) {
-                        viewPages[a].listView.setPadding(0, actionBarHeight, 0, 0);
+                        // simple glass lists overscan under the status bar with a negative top margin
+                        final int marginTop = ((MarginLayoutParams) viewPages[a].listView.getLayoutParams()).topMargin;
+                        viewPages[a].listView.setPadding(0, actionBarHeight - marginTop, 0, 0);
                     }
                     if (viewPages[a].listView2 != null) {
                         viewPages[a].listView2.setPadding(0, actionBarHeight, 0, 0);
                     }
                 }
+                dialogsActivity.setSearchPagesHeaderHeight(actionBarHeight);
                 globalIgnoreLayout = false;
 
                 int childCount = getChildCount();
@@ -504,7 +509,7 @@ public class DialogOrContactPickerActivity extends BaseFragment {
             }
             viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
             viewPages[a].fragmentView = (FrameLayout) viewPages[a].parentFragment.getFragmentView();
-            viewPages[a].actionBar = viewPages[a].parentFragment.getActionBar();
+            viewPages[a].actionBar = viewPages[a].parentFragment.getActionBar() != null ? viewPages[a].parentFragment.getActionBar() : viewPages[a].parentFragment.getSimpleActionBar();
             viewPages[a].addView(viewPages[a].fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             AndroidUtilities.removeFromParent(viewPages[a].actionBar);
             viewPages[a].addView(viewPages[a].actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -639,7 +644,7 @@ public class DialogOrContactPickerActivity extends BaseFragment {
         showDialog(dialog);
         TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
         if (button != null) {
-            button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+            ThemeBind.textColor(button, Theme.key_text_RedBold);
         }
     }
 
@@ -684,11 +689,6 @@ public class DialogOrContactPickerActivity extends BaseFragment {
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> arrayList = new ArrayList<>();
 
-        arrayList.add(new ThemeDescription(fragmentView, 0, null, null, null, null, Theme.key_windowBackgroundWhite));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        arrayList.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
 
         arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_TEXTCOLOR | ThemeDescription.FLAG_CHECKTAG, new Class[]{TextView.class}, null, null, null, Theme.key_actionBarTabActiveText));
         arrayList.add(new ThemeDescription(scrollSlidingTextTabStrip.getTabsContainer(), ThemeDescription.FLAG_TEXTCOLOR | ThemeDescription.FLAG_CHECKTAG, new Class[]{TextView.class}, null, null, null, Theme.key_actionBarTabUnactiveText));
@@ -699,5 +699,42 @@ public class DialogOrContactPickerActivity extends BaseFragment {
         arrayList.addAll(contactsActivity.getThemeDescriptions());
 
         return arrayList;
+    }
+
+    /** theme editor: colors this page shows (former ThemeDescription keys) */
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_actionBarDefaultSelector);
+        keys.add(Theme.key_actionBarDefaultTitle);
+        keys.add(Theme.key_actionBarDefaultIcon);
+        keys.add(Theme.key_actionBarDefault);
+        keys.add(Theme.key_windowBackgroundWhite);
+        if (dialogsActivity != null) {
+            dialogsActivity.addThemeColorKeys(keys);
+        }
+        if (contactsActivity != null) {
+            contactsActivity.addThemeColorKeys(keys);
+        }
+    }
+
+    /** child fragments are not in the navigation stack: forward the theme hook to them */
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        try {
+            if (dialogsActivity != null && dialogsActivity.fragmentView != null) {
+                dialogsActivity.onThemeColorsChanged();
+            }
+        } catch (Exception e) {
+            org.telegram.messenger.FileLog.e(e);
+        }
+        try {
+            if (contactsActivity != null && contactsActivity.fragmentView != null) {
+                contactsActivity.onThemeColorsChanged();
+            }
+        } catch (Exception e) {
+            org.telegram.messenger.FileLog.e(e);
+        }
     }
 }

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -36,6 +38,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         if (id == NotificationCenter.passcodeDismissed && isAppLock()) {
             if (args[0] != this) {
                 setVisibility(GONE);
+                onHidden();
             }
         } else if (id == NotificationCenter.fakePasscodeActivated) {
             if (FakePasscodeUtils.isFakePasscodeActivated() && !FakePasscodeUtils.getActivatedFakePasscode().passcodeEnabled()) {
@@ -289,9 +292,9 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         }
 
         if (isAppLock()) {
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didGenerateFingerprintKeyPair);
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.passcodeDismissed);
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.fakePasscodeActivated);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.didGenerateFingerprintKeyPair);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.passcodeDismissed);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.fakePasscodeActivated);
         }
     }
 

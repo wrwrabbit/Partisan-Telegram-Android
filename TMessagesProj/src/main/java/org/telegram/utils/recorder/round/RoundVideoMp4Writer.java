@@ -20,9 +20,17 @@ final class RoundVideoMp4Writer {
         void onBytesAvailable(long availableSize);
     }
 
+    /** Thrown when a later segment's encoder produces a different codec configuration. */
+    static final class CodecConfigurationChangedException extends IOException {
+        CodecConfigurationChangedException(@NonNull String message) {
+            super(message);
+        }
+    }
+
     private final File file;
     private final int outputSize;
     private final boolean includeAudio;
+    private final boolean splitMdat;
     private final RoundVideoDiagnostics diagnostics;
     private final Listener listener;
     private final ArrayList<PendingSample> pendingSamples = new ArrayList<>();
@@ -39,6 +47,7 @@ final class RoundVideoMp4Writer {
     private long audioSamples;
     private long liveSegmentOffsetUs = Long.MIN_VALUE;
     private long liveSegmentBaseUs;
+    private int encoderFrameRate;
     private ByteBuffer videoConversionBuffer;
     private final MediaCodec.BufferInfo convertedVideoInfo = new MediaCodec.BufferInfo();
     private boolean firstVideoSampleLogged;
@@ -49,12 +58,14 @@ final class RoundVideoMp4Writer {
             @NonNull File file,
             int outputSize,
             boolean includeAudio,
+            boolean splitMdat,
             @NonNull RoundVideoDiagnostics diagnostics,
             @NonNull Listener listener
     ) {
         this.file = file;
         this.outputSize = outputSize;
         this.includeAudio = includeAudio;
+        this.splitMdat = splitMdat;
         this.diagnostics = diagnostics;
         this.listener = listener;
     }
@@ -71,7 +82,7 @@ final class RoundVideoMp4Writer {
             if ((video && !sameCodecSpecificData(expected, format, "csd-0", "csd-1"))
                     || (!video && includeAudio
                     && !sameCodecSpecificData(expected, format, "csd-0"))) {
-                throw new IOException((video ? "Video" : "Audio")
+                throw new CodecConfigurationChangedException((video ? "Video" : "Audio")
                         + " codec configuration changed between segments");
             }
             return;
@@ -82,6 +93,22 @@ final class RoundVideoMp4Writer {
             audioFormat = format;
         }
         initializeIfReady();
+    }
+
+    /** Records the frame rate the video encoder was configured with, for re-encoding later. */
+    synchronized void setEncoderFrameRate(int frameRate) {
+        encoderFrameRate = frameRate;
+    }
+
+    synchronized int getEncoderFrameRate() {
+        return encoderFrameRate;
+    }
+
+    /** Returns the presentation duration of the samples written so far. */
+    synchronized long getDurationMs() {
+        long durationUs = videoTimeline.nextPresentationTimeUs();
+        if (includeAudio) durationUs = Math.max(durationUs, audioTimeline.nextPresentationTimeUs());
+        return durationUs / 1000L;
     }
 
     synchronized void writeSample(
@@ -150,12 +177,13 @@ final class RoundVideoMp4Writer {
         movie.setCacheFile(file);
         movie.setSize(outputSize, outputSize);
         try {
-            builder = new MP4Builder().createMovie(movie, true, false);
+            builder = new MP4Builder().createMovie(movie, splitMdat, false);
             videoTrack = builder.addTrack(videoFormat, false);
             if (includeAudio) audioTrack = builder.addTrack(audioFormat, true);
             diagnostics.log("MP4 initialized: file=" + file.getName()
                     + ", output=" + outputSize + "x" + outputSize
                     + ", includeAudio=" + includeAudio
+                    + ", splitMdat=" + splitMdat
                     + ", pendingSamples=" + pendingSamples.size());
             for (int i = 0; i < pendingSamples.size(); i++) {
                 PendingSample sample = pendingSamples.get(i);
@@ -310,6 +338,7 @@ final class RoundVideoMp4Writer {
                     source.position(nalStart);
                     source.limit(nalEnd);
                     videoConversionBuffer.put(source);
+                    source.limit(oldLimit);
                 }
                 start = next;
             }
@@ -447,7 +476,7 @@ final class RoundVideoMp4Writer {
         return result.toString();
     }
 
-    private static boolean sameCodecSpecificData(
+    static boolean sameCodecSpecificData(
             @Nullable MediaFormat first,
             @NonNull MediaFormat second,
             @NonNull String... keys

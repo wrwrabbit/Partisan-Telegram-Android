@@ -102,6 +102,9 @@ import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.utils.wallpaper.WallpaperFiles;
+import org.telegram.utils.wallpaper.WallpaperMaskLoader;
+import org.telegram.utils.wallpaper.WallpaperMaskStore;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -115,6 +118,7 @@ import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.MenuDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.ChatActionCell;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -135,7 +139,7 @@ import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.GestureDetector2;
 import org.telegram.ui.Components.HintView;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.MotionBackgroundDrawable;
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.RLottieDrawable;
@@ -151,10 +155,12 @@ import org.telegram.ui.Stories.recorder.PreviewView;
 import org.telegram.ui.Stories.recorder.SliderView;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
 
@@ -196,6 +202,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
     private int colorType = 1;
 
     private Drawable sheetDrawable;
+    private int sheetDrawableColor;
 
     private Theme.ThemeAccent accent;
     private boolean removeBackgroundOverride;
@@ -705,7 +712,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 return result;
             }
         };
-        page1.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(page1, Theme.key_windowBackgroundWhite, getResourceProvider());
         page1.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         listView = new RecyclerListView(context);
@@ -840,10 +847,6 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 } else if (id == 4) {
                     if (removeBackgroundOverride) {
                         Theme.resetCustomWallpaper(false);
-                    }
-                    File path = accent.getPathToWallpaper();
-                    if (path != null) {
-                        path.delete();
                     }
                     accent.patternSlug = selectedPattern != null ? selectedPattern.slug : "";
                     accent.patternIntensity = currentIntensity;
@@ -1123,11 +1126,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 dropDown.setLines(1);
                 dropDown.setMaxLines(1);
                 dropDown.setEllipsize(TextUtils.TruncateAt.END);
-                dropDown.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+                ThemeBind.textColor(dropDown, Theme.key_actionBarDefaultTitle, getResourceProvider());
                 dropDown.setTypeface(AndroidUtilities.bold());
                 dropDown.setText(LocaleController.getString(R.string.ColorPickerMainColor));
                 Drawable dropDownDrawable = context.getResources().getDrawable(R.drawable.ic_arrow_drop_down).mutate();
-                dropDownDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultTitle), PorterDuff.Mode.MULTIPLY));
+                ThemeBind.drawableColorFilter(dropDown, dropDownDrawable, Theme.key_actionBarDefaultTitle, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
                 dropDown.setCompoundDrawablesWithIntrinsicBounds(null, null, dropDownDrawable, null);
                 dropDown.setCompoundDrawablePadding(dp(4));
                 dropDown.setPadding(0, 0, dp(10), 0);
@@ -1546,7 +1549,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             Rect paddings = new Rect();
             sheetDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
             sheetDrawable.getPadding(paddings);
-            sheetDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhite), PorterDuff.Mode.MULTIPLY));
+            sheetDrawable.setColorFilter(new PorterDuffColorFilter(sheetDrawableColor = getThemedColor(Theme.key_windowBackgroundWhite), PorterDuff.Mode.MULTIPLY));
 
             TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             textPaint.setTextSize(dp(14));
@@ -1912,11 +1915,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         patternsCancelButton[a] = new TextView(context);
                         patternsCancelButton[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                         patternsCancelButton[a].setTypeface(AndroidUtilities.bold());
-                        patternsCancelButton[a].setTextColor(getThemedColor(Theme.key_chat_fieldOverlayText));
+                        ThemeBind.textColor(patternsCancelButton[a], Theme.key_chat_fieldOverlayText, getResourceProvider());
                         patternsCancelButton[a].setText(LocaleController.getString(R.string.Cancel));
                         patternsCancelButton[a].setGravity(Gravity.CENTER);
                         patternsCancelButton[a].setPadding(dp(21), 0, dp(21), 0);
-                        patternsCancelButton[a].setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 0));
+                        ThemeBind.selectorBackground(patternsCancelButton[a], Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
                         patternsButtonsContainer[a].addView(patternsCancelButton[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
                         patternsCancelButton[a].setOnClickListener(v -> {
                             if (patternViewAnimation != null) {
@@ -1961,11 +1964,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         patternsSaveButton[a] = new TextView(context);
                         patternsSaveButton[a].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                         patternsSaveButton[a].setTypeface(AndroidUtilities.bold());
-                        patternsSaveButton[a].setTextColor(getThemedColor(Theme.key_chat_fieldOverlayText));
+                        ThemeBind.textColor(patternsSaveButton[a], Theme.key_chat_fieldOverlayText, getResourceProvider());
                         patternsSaveButton[a].setText(LocaleController.getString(R.string.ApplyTheme));
                         patternsSaveButton[a].setGravity(Gravity.CENTER);
                         patternsSaveButton[a].setPadding(dp(21), 0, dp(21), 0);
-                        patternsSaveButton[a].setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 0));
+                        ThemeBind.selectorBackground(patternsSaveButton[a], Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
                         patternsButtonsContainer[a].addView(patternsSaveButton[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.TOP));
                         patternsSaveButton[a].setOnClickListener(v -> {
                             if (patternViewAnimation != null) {
@@ -1985,7 +1988,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         patternTitleView.setSingleLine(true);
                         patternTitleView.setText(LocaleController.getString(R.string.BackgroundChoosePattern));
 
-                        patternTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                        ThemeBind.textColor(patternTitleView, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
                         patternTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
                         patternTitleView.setTypeface(AndroidUtilities.bold());
                         patternTitleView.setPadding(dp(21), dp(6), dp(21), dp(8));
@@ -2113,7 +2116,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                                 showDialog(alertDialog);
                                 TextView button = (TextView) alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
                                 if (button != null) {
-                                    button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+                                    ThemeBind.textColor(button, Theme.key_text_RedBold, ThemePreviewActivity.this.getResourceProvider());
                                 }
                             }
 
@@ -2267,13 +2270,17 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
         if (screenType == SCREEN_TYPE_PREVIEW) {
             View shadow = new View(context);
-            shadow.setBackgroundColor(getThemedColor(Theme.key_dialogShadowLine));
+            ThemeBind.backgroundColor(shadow, Theme.key_dialogShadowLine, getResourceProvider());
             FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.LEFT | Gravity.BOTTOM);
             layoutParams.bottomMargin = dp(48);
             frameLayout.addView(shadow, layoutParams);
 
             saveButtonsContainer = new FrameLayout(context);
-            saveButtonsContainer.setBackgroundColor(getButtonsColor(Theme.key_windowBackgroundWhite));
+            if (useDefaultThemeForButtons) {
+                saveButtonsContainer.setBackgroundColor(getButtonsColor(Theme.key_windowBackgroundWhite));
+            } else {
+                ThemeBind.backgroundColor(saveButtonsContainer, Theme.key_windowBackgroundWhite, getResourceProvider());
+            }
             frameLayout.addView(saveButtonsContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
 
             dotsContainer = new View(context) {
@@ -2294,7 +2301,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
             cancelButton = new TextView(context);
             cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            cancelButton.setTextColor(getButtonsColor(Theme.key_chat_fieldOverlayText));
+            if (useDefaultThemeForButtons) {
+                cancelButton.setTextColor(getButtonsColor(Theme.key_chat_fieldOverlayText));
+            } else {
+                ThemeBind.textColor(cancelButton, Theme.key_chat_fieldOverlayText, getResourceProvider());
+            }
             cancelButton.setGravity(Gravity.CENTER);
             cancelButton.setBackgroundDrawable(Theme.createSelectorDrawable(0x0f000000, 0));
             cancelButton.setPadding(dp(29), 0, dp(29), 0);
@@ -2305,7 +2316,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
             doneButton = new TextView(context);
             doneButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            doneButton.setTextColor(getButtonsColor(Theme.key_chat_fieldOverlayText));
+            if (useDefaultThemeForButtons) {
+                doneButton.setTextColor(getButtonsColor(Theme.key_chat_fieldOverlayText));
+            } else {
+                ThemeBind.textColor(doneButton, Theme.key_chat_fieldOverlayText, getResourceProvider());
+            }
             doneButton.setGravity(Gravity.CENTER);
             doneButton.setBackgroundDrawable(Theme.createSelectorDrawable(0x0f000000, 0));
             doneButton.setPadding(dp(29), 0, dp(29), 0);
@@ -2427,9 +2442,9 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
     private int getCustomWallpaperLevelMin() {
         if (ChatObject.isChannelAndNotMegaGroup(-dialogId, currentAccount)) {
-            return getMessagesController().channelCustomWallpaperLevelMin;
+            return getMessagesController().config.channelCustomWallpaperLevelMin.get();
         }
-        return getMessagesController().groupCustomWallpaperLevelMin;
+        return getMessagesController().config.groupCustomWallpaperLevelMin.get();
     }
 
     private void applyWallpaperBackground(boolean forBoth) {
@@ -2473,13 +2488,11 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         Theme.ThemeInfo theme = Theme.getActiveTheme();
         String originalFileName = theme.generateWallpaperName(null, isBlurred);
         String fileName = isBlurred ? theme.generateWallpaperName(null, false) : originalFileName;
-        File toFile = new File(ApplicationLoader.getFilesDirFixed(), originalFileName);
+        File toFile = WallpaperFiles.userPicture(originalFileName);
         if (currentWallpaper instanceof TLRPC.TL_wallPaper) {
             if (originalBitmap != null) {
                 try {
-                    FileOutputStream stream = new FileOutputStream(toFile);
-                    originalBitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-                    stream.close();
+                    WallpaperFiles.saveBitmap(originalBitmap, Bitmap.CompressFormat.JPEG, 87, toFile);
                     done = true;
                 } catch (Exception e) {
                     done = false;
@@ -2490,9 +2503,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 if (imageReceiver.hasNotThumb() || imageReceiver.hasStaticThumb()) {
                     Bitmap bitmap = imageReceiver.getBitmap();
                     try {
-                        FileOutputStream stream = new FileOutputStream(toFile);
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-                        stream.close();
+                        WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 87, toFile);
                         done = true;
                     } catch (Exception e) {
                         done = false;
@@ -2507,49 +2518,23 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) currentWallpaper;
                 File f = FileLoader.getInstance(currentAccount).getPathToAttach(wallPaper.document, true);
                 try {
-                    done = AndroidUtilities.copyFile(f, toFile);
+                    done = WallpaperFiles.copy(f, toFile);
                 } catch (Exception e) {
                     done = false;
                     FileLog.e(e);
                 }
             }
         } else if (currentWallpaper instanceof WallpapersListActivity.ColorWallpaper) {
-            if (selectedPattern != null) {
+            // a pattern wallpaper is composed from the mask of its pattern when it is loaded, nothing is written here
+            if (selectedPattern != null && selectedPattern.document != null) {
                 try {
-                    WallpapersListActivity.ColorWallpaper wallPaper = (WallpapersListActivity.ColorWallpaper) currentWallpaper;
-                    Bitmap bitmap = backgroundImage.getImageReceiver().getBitmap();
-                    @SuppressLint("DrawAllocation")
-                    Bitmap dst = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
-                    Canvas canvas = new Canvas(dst);
-                    if (backgroundGradientColor2 != 0) {
-
-                    } else if (backgroundGradientColor1 != 0) {
-                        GradientDrawable gradientDrawable = new GradientDrawable(BackgroundGradientDrawable.getGradientOrientation(backgroundRotation), new int[]{backgroundColor, backgroundGradientColor1});
-                        gradientDrawable.setBounds(0, 0, dst.getWidth(), dst.getHeight());
-                        gradientDrawable.draw(canvas);
-                    } else {
-                        canvas.drawColor(backgroundColor);
-                    }
-                    Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-                    paint.setColorFilter(new PorterDuffColorFilter(patternColor, blendMode));
-                    paint.setAlpha((int) (255 * Math.abs(currentIntensity)));
-                    canvas.drawBitmap(bitmap, 0, 0, paint);
-
-                    FileOutputStream stream = new FileOutputStream(toFile);
-                    if (backgroundGradientColor2 != 0) {
-                        dst.compress(Bitmap.CompressFormat.PNG, 100, stream);
-                    } else {
-                        dst.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-                    }
-                    stream.close();
-                    done = true;
+                    final File patternFile = FileLoader.getInstance(currentAccount).getPathToAttach(selectedPattern.document, true);
+                    WallpaperMaskStore.loadOrCreate(WallpaperMaskStore.Key.of(WallpaperMaskLoader.getPatternName(selectedPattern)), () -> patternFile.exists() ? new FileInputStream(patternFile) : null);
                 } catch (Throwable e) {
                     FileLog.e(e);
-                    done = false;
                 }
-            } else {
-                done = true;
             }
+            done = true;
         } else if (currentWallpaper instanceof WallpapersListActivity.FileWallpaper) {
             WallpapersListActivity.FileWallpaper wallpaper = (WallpapersListActivity.FileWallpaper) currentWallpaper;
             if (wallpaper.resId != 0 || Theme.THEME_BACKGROUND_SLUG.equals(wallpaper.slug)) {
@@ -2565,10 +2550,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         canvas.drawBitmap(currentWallpaperBitmap, 0, 0, null);
 
                         wallpaper.path = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Utilities.random.nextInt() + ".jpg");
-                        FileOutputStream stream = new FileOutputStream(wallpaper.path);
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-
-                        stream.close();
+                        WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 87, wallpaper.path);
                         bitmap.recycle();
 
                         fromFile = wallpaper.path;
@@ -2578,7 +2560,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     if (sameFile = fromFile.equals(toFile)) {
                         done = true;
                     } else {
-                        done = AndroidUtilities.copyFile(fromFile, toFile);
+                        done = WallpaperFiles.copy(fromFile, toFile);
                     }
                 } catch (Exception e) {
                     done = false;
@@ -2595,7 +2577,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 f = ImageLoader.getHttpFilePath(wallpaper.imageUrl, "jpg");
             }
             try {
-                done = AndroidUtilities.copyFile(f, toFile);
+                done = WallpaperFiles.copy(f, toFile);
             } catch (Exception e) {
                 done = false;
                 FileLog.e(e);
@@ -2605,10 +2587,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         }
         if (isBlurred) {
             try {
-                File blurredFile = new File(ApplicationLoader.getFilesDirFixed(), fileName);
-                FileOutputStream stream = new FileOutputStream(blurredFile);
-                blurredBitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-                stream.close();
+                File blurredFile = WallpaperFiles.userPicture(fileName);
+                WallpaperFiles.saveBitmap(blurredBitmap, Bitmap.CompressFormat.JPEG, 87, blurredFile);
                 done = true;
             } catch (Throwable e) {
                 FileLog.e(e);
@@ -3036,6 +3016,9 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
         backgroundImage = backgroundImages[0];
         backgroundImage.setBackground(backgroundImages[1].getBackground());
+        // the view that comes forward was not set up when the colors were chosen: it needs the same pattern color and blending
+        backgroundImage.getImageReceiver().setColorFilter(new PorterDuffColorFilter(patternColor, blendMode));
+        updatePlayAnimationView(false);
         updateIntensity();
         backgroundImages[1].setVisibility(View.VISIBLE);
         backgroundImages[1].setAlpha(1f);
@@ -3071,35 +3054,14 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         updateButtonState(false, true);
     }
 
+    // The accent's wallpaper is composed from its pattern mask when it is loaded: make the mask ready before the accent is applied.
     private void saveAccentWallpaper() {
-        if (accent == null || TextUtils.isEmpty(accent.patternSlug)) {
+        if (accent == null || TextUtils.isEmpty(accent.patternSlug) || selectedPattern == null || selectedPattern.document == null) {
             return;
         }
         try {
-            File toFile = accent.getPathToWallpaper();
-
-            Drawable background = backgroundImage.getBackground();
-            Bitmap bitmap = backgroundImage.getImageReceiver().getBitmap();
-            if (background instanceof MotionBackgroundDrawable) {
-                FileOutputStream stream = new FileOutputStream(toFile);
-                bitmap.compress(Bitmap.CompressFormat.PNG, 87, stream);
-                stream.close();
-            } else {
-                Bitmap dst = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(dst);
-                background.setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
-                background.draw(canvas);
-
-                Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-                paint.setColorFilter(new PorterDuffColorFilter(patternColor, blendMode));
-                paint.setAlpha((int) (255 * currentIntensity));
-                canvas.drawBitmap(bitmap, 0, 0, paint);
-
-                FileOutputStream stream = new FileOutputStream(toFile);
-                dst.compress(Bitmap.CompressFormat.JPEG, 87, stream);
-                stream.close();
-            }
-
+            final File patternFile = FileLoader.getInstance(currentAccount).getPathToAttach(selectedPattern.document, true);
+            WallpaperMaskStore.loadOrCreate(WallpaperMaskStore.Key.of(accent.patternSlug), () -> patternFile.exists() ? new FileInputStream(patternFile) : null);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -3237,12 +3199,12 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
     @Override
     public boolean onFragmentCreate() {
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.chatWasBoostedByUser);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.invalidateMotionBackground);
-        getNotificationCenter().addObserver(this, NotificationCenter.wallpaperSettedToUser);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.chatWasBoostedByUser);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.invalidateMotionBackground);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.wallpaperSettedToUser);
         if (screenType == SCREEN_TYPE_ACCENT_COLOR || screenType == SCREEN_TYPE_PREVIEW) {
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.didSetNewWallpapper);
         }
         if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND || screenType == SCREEN_TYPE_ACCENT_COLOR) {
             Theme.setChangingWallpaper(true);
@@ -3253,8 +3215,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             imageFilter = (int) (w / AndroidUtilities.density) + "_" + (int) (h / AndroidUtilities.density) + "_f";
             maxWallpaperSize = Math.max(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
 
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.wallpapersNeedReload);
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.wallpapersDidLoad);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.wallpapersNeedReload);
+            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.wallpapersDidLoad);
             TAG = DownloadController.getInstance(currentAccount).generateObserverTag();
 
             if (patterns == null) {
@@ -4415,7 +4377,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             }
             motionBackgroundDrawable.setColors(backgroundColor, backgroundGradientColor1, backgroundGradientColor2, backgroundGradientColor3);
             backgroundImage.setBackground(motionBackgroundDrawable);
-            patternColor = motionBackgroundDrawable.getPatternColor();
+            patternColor = MotionBackgroundDrawable.getPreviewPatternColor(backgroundColor, backgroundGradientColor1, backgroundGradientColor2, backgroundGradientColor3);
             checkColor = 0x2D000000;
         } else if (backgroundGradientColor1 != 0) {
             GradientDrawable gradientDrawable = new GradientDrawable(BackgroundGradientDrawable.getGradientOrientation(backgroundRotation), new int[]{backgroundColor, backgroundGradientColor1});
@@ -4432,10 +4394,10 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             themeDelegate.applyChatServiceMessageColor(new int[]{c, c, c, c}, backgroundImage.getBackground(), backgroundImage.getBackground(), currentIntensity);
         }
         if (backgroundPlayAnimationImageView != null) {
-            backgroundPlayAnimationImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_serviceText), PorterDuff.Mode.MULTIPLY));
+            ThemeBind.colorFilter(backgroundPlayAnimationImageView, Theme.key_chat_serviceText, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
         }
         if (messagesPlayAnimationImageView != null) {
-            messagesPlayAnimationImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_serviceText), PorterDuff.Mode.MULTIPLY));
+            ThemeBind.colorFilter(messagesPlayAnimationImageView, Theme.key_chat_serviceText, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
         }
         if (backgroundImage != null) {
             backgroundImage.getImageReceiver().setColorFilter(new PorterDuffColorFilter(patternColor, blendMode));
@@ -4503,7 +4465,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     if (Build.VERSION.SDK_INT >= 29) {
                         patternColor = 0x57000000;
                     } else {
-                        patternColor = MotionBackgroundDrawable.getPatternColor(wallPaper.color, wallPaper.gradientColor1, wallPaper.gradientColor2, wallPaper.gradientColor3);
+                        patternColor = MotionBackgroundDrawable.getPreviewPatternColor(wallPaper.color, wallPaper.gradientColor1, wallPaper.gradientColor2, wallPaper.gradientColor3);
                     }
                     backgroundImage.setImageBitmap(SvgHelper.getBitmap(R.raw.default_pattern, w, h, patternColor));
                 }
@@ -4627,7 +4589,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 patternColor = checkColor = AndroidUtilities.getPatternColor(backgroundColor);
             } else {
                 if (color2 != 0) {
-                    patternColor = MotionBackgroundDrawable.getPatternColor(backgroundColor, color1, color2, color3);
+                    patternColor = MotionBackgroundDrawable.getPreviewPatternColor(backgroundColor, color1, color2, color3);
                     checkColor = 0x2D000000;
                 } else {
                     patternColor = checkColor = AndroidUtilities.getPatternColor(AndroidUtilities.getAverageColor(backgroundColor, color1));
@@ -4663,10 +4625,10 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 }
             }
             if (backgroundPlayAnimationImageView != null) {
-                backgroundPlayAnimationImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_serviceText), PorterDuff.Mode.MULTIPLY));
+                ThemeBind.colorFilter(backgroundPlayAnimationImageView, Theme.key_chat_serviceText, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             }
             if (messagesPlayAnimationImageView != null) {
-                messagesPlayAnimationImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_serviceText), PorterDuff.Mode.MULTIPLY));
+                ThemeBind.colorFilter(messagesPlayAnimationImageView, Theme.key_chat_serviceText, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             }
             invalidateBlur();
         }
@@ -5593,77 +5555,19 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
 
     public ArrayList<ThemeDescription> getThemeDescriptionsInternal() {
-        ThemeDescription.ThemeDescriptionDelegate descriptionDelegate = () -> {
-            if (dropDownContainer != null) {
-                dropDownContainer.redrawPopup(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
-                dropDownContainer.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false);
-            }
-            if (sheetDrawable != null) {
-                sheetDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhite), PorterDuff.Mode.MULTIPLY));
-            }
-            if (bottomOverlayChat != null) {
-                bottomOverlayChat.invalidate();
-            }
-            if (onSwitchDayNightDelegate != null) {
-                if (parentLayout != null && parentLayout.getBottomSheet() != null) {
-                    parentLayout.getBottomSheet().fixNavigationBar(getThemedColor(Theme.key_dialogBackground));
-                    if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND && dialogId != 0) {
-                        parentLayout.getBottomSheet().setOverlayNavBarColor(0xff000000);
-                    }
-                } else {
-                    setNavigationBarColor(getThemedColor(Theme.key_dialogBackground));
-                }
-            }
-            if (backgroundCheckBoxView != null) {
-                for (int i = 0; i < backgroundCheckBoxView.length; i++) {
-                    if (backgroundCheckBoxView[i] != null) {
-                        backgroundCheckBoxView[i].invalidate();
-                    }
-                }
-            }
-
-            if (messagesCheckBoxView != null) {
-                for (int i = 0; i < messagesCheckBoxView.length; i++) {
-                    if (messagesCheckBoxView[i] != null) {
-                        messagesCheckBoxView[i].invalidate();
-                    }
-                }
-            }
-            if (patternTitleView != null) {
-                patternTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            }
-            if (colorPicker != null) {
-                colorPicker.invalidate();
-            }
-            if (floatingButton != null) {
-                floatingButton.updateColors();
-            }
-        };
+        ThemeDescription.ThemeDescriptionDelegate descriptionDelegate = this::descriptionDelegateThemeColors;
 
         ArrayList<ThemeDescription> items = new ArrayList<>();
-        items.add(new ThemeDescription(page1, ThemeDescription.FLAG_BACKGROUND, null, null, null, descriptionDelegate, Theme.key_windowBackgroundWhite));
         items.add(new ThemeDescription(viewPager, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
 
-        items.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
-        items.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
-        items.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
         items.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SEARCH, null, null, null, null, Theme.key_actionBarDefaultSearch));
         items.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SEARCHPLACEHOLDER, null, null, null, null, Theme.key_actionBarDefaultSearchPlaceholder));
 
-        items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
-        items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_AB_SUBTITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultSubtitle));
-        items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
         items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, descriptionDelegate, Theme.key_actionBarDefaultSubmenuBackground));
         items.add(new ThemeDescription(actionBar2, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, descriptionDelegate, Theme.key_actionBarDefaultSubmenuItem));
 
-        items.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
-        items.add(new ThemeDescription(listView2, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
 
         if (!useDefaultThemeForButtons) {
-            items.add(new ThemeDescription(saveButtonsContainer, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
-            items.add(new ThemeDescription(cancelButton, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_chat_fieldOverlayText));
-            items.add(new ThemeDescription(doneButton, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_chat_fieldOverlayText));
         }
 
         if (colorPicker != null) {
@@ -5672,65 +5576,25 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
         if (patternLayout != null) {
             for (int a = 0; a < patternLayout.length; a++) {
-                items.add(new ThemeDescription(patternLayout[a], 0, null, null, new Drawable[]{Theme.chat_composeShadowDrawable}, null, Theme.key_chat_messagePanelShadow));
-                items.add(new ThemeDescription(patternLayout[a], 0, null, Theme.chat_composeBackgroundPaint, null, null, Theme.key_chat_messagePanelBackground));
             }
 
             for (int a = 0; a < patternsButtonsContainer.length; a++) {
-                items.add(new ThemeDescription(patternsButtonsContainer[a], 0, null, null, new Drawable[]{Theme.chat_composeShadowDrawable}, null, Theme.key_chat_messagePanelShadow));
-                items.add(new ThemeDescription(patternsButtonsContainer[a], 0, null, Theme.chat_composeBackgroundPaint, null, null, Theme.key_chat_messagePanelBackground));
             }
 
-            items.add(new ThemeDescription(bottomOverlayChat, 0, null, null, new Drawable[]{Theme.chat_composeShadowDrawable}, null, Theme.key_chat_messagePanelShadow));
-            items.add(new ThemeDescription(bottomOverlayChat, 0, null, Theme.chat_composeBackgroundPaint, null, null, Theme.key_chat_messagePanelBackground));
 
             for (int a = 0; a < patternsSaveButton.length; a++) {
-                items.add(new ThemeDescription(patternsSaveButton[a], ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_chat_fieldOverlayText));
             }
             for (int a = 0; a < patternsCancelButton.length; a++) {
-                items.add(new ThemeDescription(patternsCancelButton[a], ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_chat_fieldOverlayText));
             }
 
-            items.add(new ThemeDescription(intensitySeekBar, 0, new Class[]{SeekBarView.class}, new String[]{"innerPaint1"}, null, null, null, Theme.key_player_progressBackground));
-            items.add(new ThemeDescription(intensitySeekBar, 0, new Class[]{SeekBarView.class}, new String[]{"outerPaint1"}, null, null, null, Theme.key_player_progress));
 
-            items.add(new ThemeDescription(intensityCell, 0, new Class[]{HeaderCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueHeader));
 
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgInDrawable, Theme.chat_msgInMediaDrawable}, null, Theme.key_chat_inBubble));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgInSelectedDrawable, Theme.chat_msgInMediaSelectedDrawable}, null, Theme.key_chat_inBubbleSelected));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, Theme.chat_msgInDrawable.getShadowDrawables(), null, Theme.key_chat_inBubbleShadow));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, Theme.chat_msgInMediaDrawable.getShadowDrawables(), null, Theme.key_chat_inBubbleShadow));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{msgOutDrawable, msgOutMediaDrawable}, null, Theme.key_chat_outBubble));
             items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{msgOutDrawable, msgOutMediaDrawable}, null, Theme.key_chat_outBubbleGradient1));
             items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{msgOutDrawable, msgOutMediaDrawable}, null, Theme.key_chat_outBubbleGradient2));
             items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{msgOutDrawable, msgOutMediaDrawable}, null, Theme.key_chat_outBubbleGradient3));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgOutSelectedDrawable, Theme.chat_msgOutMediaSelectedDrawable}, null, Theme.key_chat_outBubbleSelected));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, Theme.chat_msgOutDrawable.getShadowDrawables(), null, Theme.key_chat_outBubbleShadow));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, Theme.chat_msgOutMediaDrawable.getShadowDrawables(), null, Theme.key_chat_outBubbleShadow));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_messageTextIn));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_messageTextOut));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgOutCheckDrawable}, null, Theme.key_chat_outSentCheck));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgOutCheckSelectedDrawable}, null, Theme.key_chat_outSentCheckSelected));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgOutCheckReadDrawable, Theme.chat_msgOutHalfCheckDrawable}, null, Theme.key_chat_outSentCheckRead));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgOutCheckReadSelectedDrawable, Theme.chat_msgOutHalfCheckSelectedDrawable}, null, Theme.key_chat_outSentCheckReadSelected));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, new Drawable[]{Theme.chat_msgMediaCheckDrawable, Theme.chat_msgMediaHalfCheckDrawable}, null, Theme.key_chat_mediaSentCheck));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inReplyLine));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outReplyLine));
             items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inReplyNameText));
             items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outReplyNameText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inReplyMessageText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outReplyMessageText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inReplyMediaMessageSelectedText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outReplyMediaMessageSelectedText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inTimeText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outTimeText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_inTimeSelectedText));
-            items.add(new ThemeDescription(listView2, 0, new Class[]{ChatMessageCell.class}, null, null, null, Theme.key_chat_outTimeSelectedText));
         }
-        items.add(new ThemeDescription(null, 0, null, null, null, null, descriptionDelegate, Theme.key_divider));
-        items.add(new ThemeDescription(null, 0, null, null, null, null, descriptionDelegate, Theme.key_dialogBackground));
-        items.add(new ThemeDescription(null, 0, null, null, null, null, descriptionDelegate, Theme.key_windowBackgroundWhiteBlackText));
-        items.add(new ThemeDescription(null, 0, null, null, null, null, descriptionDelegate, Theme.key_dialogBackgroundGray));
 
 
         for (int i = 0; i < items.size(); i++) {
@@ -6408,5 +6272,122 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 dayNightItem.invalidate();
             }
         }
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            descriptionDelegateThemeColors();
+            updateThemeColorsExtra();
+    
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void updateThemeColorsExtra() {
+        try {
+            if (viewPager != null) {
+                AndroidUtilities.setViewPagerEdgeEffectColor(viewPager, getThemedColor(Theme.key_actionBarDefault));
+            }
+            if (intensitySeekBar != null) {
+                intensitySeekBar.setOuterColor(getThemedColor(Theme.key_player_progress));
+                intensitySeekBar.invalidate();
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void descriptionDelegateThemeColors() {
+        if (dropDownContainer != null) {
+            dropDownContainer.redrawPopup(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));
+            dropDownContainer.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false);
+        }
+        if (sheetDrawable != null) {
+            final int c = getThemedColor(Theme.key_windowBackgroundWhite);
+            if (c != sheetDrawableColor) {
+                sheetDrawableColor = c;
+                sheetDrawable.setColorFilter(new PorterDuffColorFilter(c, PorterDuff.Mode.MULTIPLY));
+            }
+        }
+        if (bottomOverlayChat != null) {
+            bottomOverlayChat.invalidate();
+        }
+        if (onSwitchDayNightDelegate != null) {
+            if (parentLayout != null && parentLayout.getBottomSheet() != null) {
+                parentLayout.getBottomSheet().fixNavigationBar(getThemedColor(Theme.key_dialogBackground));
+                if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND && dialogId != 0) {
+                    parentLayout.getBottomSheet().setOverlayNavBarColor(0xff000000);
+                }
+            } else {
+                setNavigationBarColor(getThemedColor(Theme.key_dialogBackground));
+            }
+        }
+        if (backgroundCheckBoxView != null) {
+            for (int i = 0; i < backgroundCheckBoxView.length; i++) {
+                if (backgroundCheckBoxView[i] != null) {
+                    backgroundCheckBoxView[i].invalidate();
+                }
+            }
+        }
+
+        if (messagesCheckBoxView != null) {
+            for (int i = 0; i < messagesCheckBoxView.length; i++) {
+                if (messagesCheckBoxView[i] != null) {
+                    messagesCheckBoxView[i].invalidate();
+                }
+            }
+        }
+        if (patternTitleView != null) {
+            ThemeBind.textColor(patternTitleView, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        }
+        if (colorPicker != null) {
+            colorPicker.invalidate();
+        }
+        if (floatingButton != null) {
+            floatingButton.updateColors();
+        }
+    }
+
+    /** theme editor: colors this page shows (former ThemeDescription keys) */
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_dialogBackgroundGray);
+        keys.add(Theme.key_dialogBackground);
+        keys.add(Theme.key_divider);
+        keys.add(Theme.key_chat_outTimeSelectedText);
+        keys.add(Theme.key_chat_inTimeSelectedText);
+        keys.add(Theme.key_chat_outTimeText);
+        keys.add(Theme.key_chat_inTimeText);
+        keys.add(Theme.key_chat_outReplyMediaMessageSelectedText);
+        keys.add(Theme.key_chat_inReplyMediaMessageSelectedText);
+        keys.add(Theme.key_chat_outReplyMessageText);
+        keys.add(Theme.key_chat_inReplyMessageText);
+        keys.add(Theme.key_chat_outReplyLine);
+        keys.add(Theme.key_chat_inReplyLine);
+        keys.add(Theme.key_chat_mediaSentCheck);
+        keys.add(Theme.key_chat_outSentCheckReadSelected);
+        keys.add(Theme.key_chat_outSentCheckRead);
+        keys.add(Theme.key_chat_outSentCheckSelected);
+        keys.add(Theme.key_chat_outSentCheck);
+        keys.add(Theme.key_chat_messageTextOut);
+        keys.add(Theme.key_chat_messageTextIn);
+        keys.add(Theme.key_chat_outBubbleShadow);
+        keys.add(Theme.key_chat_outBubbleSelected);
+        keys.add(Theme.key_chat_outBubble);
+        keys.add(Theme.key_chat_inBubbleShadow);
+        keys.add(Theme.key_chat_inBubbleSelected);
+        keys.add(Theme.key_chat_inBubble);
+        keys.add(Theme.key_windowBackgroundWhiteBlueHeader);
+        keys.add(Theme.key_player_progress);
+        keys.add(Theme.key_player_progressBackground);
+        keys.add(Theme.key_chat_messagePanelBackground);
+        keys.add(Theme.key_chat_messagePanelShadow);
+        keys.add(Theme.key_actionBarDefault);
+        keys.add(Theme.key_actionBarDefaultSelector);
+        keys.add(Theme.key_actionBarDefaultSubtitle);
     }
 }

@@ -59,25 +59,25 @@ public class SavedChannelsSettingsFragment extends PartisanBaseFragment {
                         }),
                 new DescriptionItem(this, getString(R.string.SavedChannelsSettingInfo)),
                 new ToggleItem(this, getString(R.string.SavedChannelsInChatList),
-                        PartisanTelegramSettings.showInChatList::getOrDefault,
+                        PartisanTelegramSettings.savedChannelsShowInChatList::getOrDefault,
                         value -> {
-                            PartisanTelegramSettings.showInChatList.set(value);
+                            PartisanTelegramSettings.savedChannelsShowInChatList.set(value);
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged);
                         })
                         .addEnabledCondition(() -> SharedConfig.showSavedChannels),
                 new DescriptionItem(this, getString(R.string.SavedChannelsInChatListInfo)),
                 new ToggleItem(this, getString(R.string.SavedChannelsInSettings),
-                        PartisanTelegramSettings.showInSettings::getOrDefault,
+                        PartisanTelegramSettings.savedChannelsShowInSettings::getOrDefault,
                         value -> {
-                            PartisanTelegramSettings.showInSettings.set(value);
+                            PartisanTelegramSettings.savedChannelsShowInSettings.set(value);
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged);
                         })
                         .addEnabledCondition(() -> SharedConfig.showSavedChannels),
                 new DescriptionItem(this, getString(R.string.SavedChannelsInSettingsInfo)),
                 new ToggleItem(this, getString(R.string.SavedChannelsAsTab),
-                        PartisanTelegramSettings.showAsTab::getOrDefault,
+                        PartisanTelegramSettings.savedChannelsShowAsTab::getOrDefault,
                         value -> {
-                            PartisanTelegramSettings.showAsTab.set(value);
+                            PartisanTelegramSettings.savedChannelsShowAsTab.set(value);
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged);
                         })
                         .addEnabledCondition(() -> SharedConfig.showSavedChannels),

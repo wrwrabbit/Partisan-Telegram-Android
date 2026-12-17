@@ -47,6 +47,7 @@ public class FileProtectionTgnetEncryption {
         clearLoginMarkerIfActivated(account);
         boolean encryptionEnabled = FileProtectionUtils.authTokenEncryptionEnabledByConfig(account);
         if (!encryptionEnabled && !isConfigFileEncrypted(account)) {
+            deleteEncryptedEngineConfigIfPresent(account);
             deleteStaleKeyBlob(account);
             configKeyStates.put(account, ConfigKeyState.READY);
             updateUnreadableLaunchCount(account, ConfigKeyState.READY);
@@ -113,14 +114,22 @@ public class FileProtectionTgnetEncryption {
     }
 
     // Detected the way native Config::readConfig does: an encrypted file starts with a marker >= 0x40000000,
-    // a plaintext one with the payload size. A leftover .bak replaces tgnet.dat when native opens the config.
+    // a plaintext one with the payload size. A leftover .bak replaces the main file when native opens the config.
     private static boolean isConfigFileEncrypted(int account) {
+        return isConfigFileEncrypted(getConfigDir(account), "tgnet.dat");
+    }
+
+    private static File getConfigDir(int account) {
         File configDir = ApplicationLoader.getFilesDirFixed();
         if (account != 0) {
             configDir = new File(configDir, "account" + account);
         }
-        File configFile = new File(configDir, "tgnet.dat");
-        File backupFile = new File(configDir, "tgnet.dat.bak");
+        return configDir;
+    }
+
+    private static boolean isConfigFileEncrypted(File configDir, String fileName) {
+        File configFile = new File(configDir, fileName);
+        File backupFile = new File(configDir, fileName + ".bak");
         File effectiveFile = backupFile.exists() ? backupFile : configFile;
         if (!effectiveFile.exists()) {
             return false;
@@ -131,11 +140,19 @@ public class FileProtectionTgnetEncryption {
                 return false;
             }
         } catch (Exception e) {
-            PartisanLog.e("FileProtectionTgnetEncryption: failed to read the tgnet.dat header, treating it as encrypted", e);
+            PartisanLog.e("FileProtectionTgnetEncryption: failed to read the " + fileName + " header, treating it as encrypted", e);
             return true;
         }
         long marker = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xFFFFFFFFL;
         return marker >= CONFIG_ENCRYPTION_MARKER_MIN;
+    }
+
+    private static void deleteEncryptedEngineConfigIfPresent(int account) {
+        File configDir = getConfigDir(account);
+        if (isConfigFileEncrypted(configDir, "tgnet_engine.dat")) {
+            new File(configDir, "tgnet_engine.dat").delete();
+            new File(configDir, "tgnet_engine.dat.bak").delete();
+        }
     }
 
     private static void deleteStaleKeyBlob(int account) {
