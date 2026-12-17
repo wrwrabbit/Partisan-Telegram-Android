@@ -13149,6 +13149,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 profileActivity.presentFragment(new ChatActivity(args), true);
             });
             o.addGap();
+            // Removed from masked version
+            /*
             o.add(R.drawable.msg_home, getString(R.string.AddShortcut), false, true, () -> {
                 try {
                     profileActivity.getMediaDataController().installShortcut(profileActivity.getUserConfig().getClientUserId(), MediaDataController.SHORTCUT_TYPE_USER_OR_CHAT);
@@ -13156,6 +13158,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     FileLog.e(e);
                 }
             });
+            */
             o.add(R.drawable.msg_delete, getString(R.string.DeleteAll), false, true, () -> {
                 TLRPC.User currentUser = profileActivity.getUserConfig().getCurrentUser();
                 AlertsCreator.createClearOrDeleteDialogAlert(profileActivity, false, null, currentUser, false, true, false, true, (param) -> {
