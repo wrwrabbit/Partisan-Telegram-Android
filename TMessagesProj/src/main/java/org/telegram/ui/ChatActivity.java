@@ -3634,10 +3634,6 @@ public class ChatActivity extends BaseFragment implements
             MediaController.getInstance().stopMediaObserver();
         }
 
-        if (findMessagesController != null) {
-            findMessagesController.stop();
-        }
-
         if (flagSecure != null) {
             flagSecure.detach();
         }

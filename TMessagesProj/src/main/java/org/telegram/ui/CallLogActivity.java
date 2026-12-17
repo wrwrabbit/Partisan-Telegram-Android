@@ -671,13 +671,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				return item;
 			}
 		}
-
+	
 	    @Override
 	    public void updateColors() {
 	        try {
     	        button.setProgressColor(Theme.getColor(Theme.key_featuredStickers_buttonProgress));
     	        invalidate();
-
+	    
 	        } catch (Exception e) {
 	            FileLog.e(e);
 	        }

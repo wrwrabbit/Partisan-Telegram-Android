@@ -17,7 +17,6 @@ import static org.telegram.messenger.MessagesController.findUpdates;
 
 import static java.util.stream.Collectors.toCollection;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
@@ -1804,7 +1803,7 @@ public class AlertsCreator {
             Browser.openUrl(context, Uri.parse(url), inlineReturn == 0, tryTelegraph, forceNotInternalForApps && checkInternalBotApp(url), progress, null, false, true, false);
             return;
         }
-       final String urlFinal = Browser.formatUrlForDisplay(url, punycode);
+        final String urlFinal = Browser.formatUrlForDisplay(url, punycode);
 
         final boolean isProtocolUnsafe = isNeedWarnAboutUnsafeProtocol(url);
         final boolean isSpoofed = spoofedLinkInfo.isSpoofed;
