@@ -243,6 +243,13 @@
             android:exported="false">
         </receiver>
 
+        <service
+            android:name="org.telegram.messenger.SMSJobsNotification"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="dataSync|remoteMessaging"
+        />
+
 
         <service
             tools:replace="android:enabled"

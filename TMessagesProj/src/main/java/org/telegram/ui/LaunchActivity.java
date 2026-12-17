@@ -6248,8 +6248,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private boolean firstAppUpdateCheck = true;
     public void checkAppUpdate(boolean force, Browser.Progress progress, Runnable updateAlreadyShown) {
         if (!ApplicationLoader.isStandaloneBuild() && !ApplicationLoader.isBetaBuild()) {
-            //allow update checking for any build type
-            //return;
+            return;
         }
         if (!force && !BuildVars.CHECK_UPDATES) {
             return;
@@ -6289,28 +6288,32 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (data != null) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (SharedConfig.pendingPtgAppUpdate != null &&
-                            (FakePasscodeUtils.isFakePasscodeActivated() && SharedConfig.pendingPtgAppUpdate.originalVersion.equals(data.originalVersion)
-                                    || SharedConfig.pendingPtgAppUpdate.version.equals(data.version))) {
+                            (FakePasscodeUtils.isFakePasscodeActivated()
+                                    ? SharedConfig.pendingPtgAppUpdate.originalVersion != null && SharedConfig.pendingPtgAppUpdate.originalVersion.equals(data.originalVersion)
+                                    : SharedConfig.pendingPtgAppUpdate.version.equals(data.version))) {
                         if (updateAlreadyShown != null) {
                             updateAlreadyShown.run();
+                        } else if (progress != null) {
+                            progress.end();
                         }
                         return;
                     }
                     final boolean newVersionAvailable = SharedConfig.setNewAppVersionAvailable(data);
                     if (newVersionAvailable) {
                         if (SharedConfig.isAppUpdateAvailable()) {
-                            if (data.canNotSkip) {
-                                showUpdateActivity(accountNum, data, false);
-                            } else {
-
-                                ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, data, accountNum);
+                            if (!FakePasscodeUtils.isFakePasscodeActivated()) {
+                                if (data.canNotSkip) {
+                                    showUpdateActivity(accountNum, data, false);
+                                } else {
+                                    ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, data, accountNum);
+                                }
                             }
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
                         }
                     }
                     if (progress != null) {
                         progress.end();
-                        if (!newVersionAvailable) {
+                        if (!newVersionAvailable || !SharedConfig.isAppUpdateAvailable()) {
                             BaseFragment fragment = getLastFragment();
                             if (fragment != null) {
                                 BulletinFactory.of(fragment).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.YourVersionIsLatest)).show();
@@ -7419,7 +7422,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         StoryRecorder.onResume();
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
-        } else if (SharedConfig.pendingPtgAppUpdate != null && SharedConfig.pendingPtgAppUpdate.canNotSkip) {
+        } else if (SharedConfig.pendingPtgAppUpdate != null && SharedConfig.pendingPtgAppUpdate.canNotSkip && !FakePasscodeUtils.isFakePasscodeActivated()) {
             showUpdateActivity(UserConfig.selectedAccount, SharedConfig.pendingPtgAppUpdate, true);
         }
         checkAppUpdate(false, null);

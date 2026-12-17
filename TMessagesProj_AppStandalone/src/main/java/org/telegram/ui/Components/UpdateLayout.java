@@ -136,7 +136,7 @@ public class UpdateLayout extends IUpdateLayout implements NotificationCenter.No
         if (sideMenuContainer == null) {
             return;
         }
-        if (SharedConfig.isAppUpdateAvailable() && !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isFakePasscodeActivated()) {
+        if (SharedConfig.isAppUpdateAvailable()) {
             createUpdateUI(currentAccount);
 
             String fileName = FileLoader.getAttachFileName(SharedConfig.pendingPtgAppUpdate.document);

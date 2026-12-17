@@ -1247,12 +1247,16 @@ public class SharedConfig {
     }
 
     public static boolean isAppUpdateAvailable() {
-        if (pendingPtgAppUpdate == null || pendingPtgAppUpdate.document == null || FakePasscodeUtils.isFakePasscodeActivated()) {
+        if (pendingPtgAppUpdate == null || pendingPtgAppUpdate.document == null) {
             return false;
         }
-        return FakePasscodeUtils.isFakePasscodeActivated()
-                ? pendingPtgAppUpdate.originalVersion.greater(AppVersion.getCurrentOriginalVersion())
-                : pendingPtgAppUpdate.version.greater(AppVersion.getCurrentVersion());
+        if (FakePasscodeUtils.isFakePasscodeActivated()) {
+            return ApplicationLoader.isRealBuildStandaloneBuild()
+                    && pendingPtgAppUpdate.originalVersion != null
+                    && pendingPtgAppUpdate.originalVersion.greater(AppVersion.getCurrentOriginalVersion());
+        }
+        return pendingPtgAppUpdate.version != null
+                && pendingPtgAppUpdate.version.greater(AppVersion.getCurrentVersion());
     }
 
     public static boolean setNewAppVersionAvailable(UpdateData data) {
