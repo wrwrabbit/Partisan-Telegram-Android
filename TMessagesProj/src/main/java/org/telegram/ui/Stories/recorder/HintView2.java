@@ -63,6 +63,10 @@ import org.telegram.ui.Components.LinkPath;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.TypefaceSpan;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 public class HintView2 extends View {
 
@@ -175,8 +179,59 @@ public class HintView2 extends View {
         return this;
     }
 
+    /* Glass */
+
+    private BlurredBackgroundDrawable glass;
+    private final float glassTipRadius = dpf2(4);
+    private final float glassFilletRadius = dpf2(4);
+    // the lens a bit thicker than the tip is round: its break at the tip's axis is too small to see
+    private final float glassThickness = dpf2(5);
+    // the glass is rounder than the plain hint
+    private final float glassExtraRounding = dpf2(2);
+
+    /**
+     * The hint on the glass of the screen, its arrow out of the glass. The lens is thin, about as thick as the arrow's
+     * tip is round. The text stays white: {@link BlurredBackgroundProviderImpl#hint}, unless another style is given.
+     */
+    public HintView2 setGlass(BlurredBackgroundDrawableViewFactory factory) {
+        return setGlass(factory, null);
+    }
+
+    public HintView2 setGlass(BlurredBackgroundDrawableViewFactory factory, @Nullable BlurredBackgroundProvider style) {
+        glass = factory.create(this, style != null ? style : BlurredBackgroundProviderImpl.hint(null));
+        glass.setCallback(this);
+        glass.setRadius(rounding + glassExtraRounding);
+        glass.setThickness((int) glassThickness);
+        glass.setIntensity(1f);
+        glass.setEvenRim(true);
+        glass.setAlpha(0);
+        pathSet = false;
+        invalidate();
+        return this;
+    }
+
+    private void updateGlassShape() {
+        if (glass == null) {
+            return;
+        }
+        final int arrow = Math.round(arrowHeight);
+        int l = Math.round(bounds.left), t = Math.round(bounds.top), r = Math.round(bounds.right), b = Math.round(bounds.bottom);
+        switch (direction) {
+            case DIRECTION_LEFT: l -= arrow; break;
+            case DIRECTION_TOP: t -= arrow; break;
+            case DIRECTION_RIGHT: r += arrow; break;
+            default: b += arrow; break;
+        }
+        final boolean vertical = direction == DIRECTION_LEFT || direction == DIRECTION_RIGHT;
+        glass.setArrow(direction, vertical ? arrowY : arrowX, arrow, glassTipRadius, glassFilletRadius);
+        glass.setBounds(l, t, r, b);
+    }
+
     public HintView2 setRounding(float roundingDp) {
         this.rounding = dp(roundingDp);
+        if (glass != null) {
+            glass.setRadius(rounding + glassExtraRounding);
+        }
         backgroundPaint.setPathEffect(roundWithCornerEffect ? new CornerPathEffect(rounding) : null);
         if (cutSelectorPaint != null) {
             cutSelectorPaint.setPathEffect(roundWithCornerEffect ? new CornerPathEffect(rounding) : null);
@@ -619,6 +674,121 @@ public class HintView2 extends View {
         return this;
     }
 
+    /* Anchored, as the old HintView: the hint (as wide or as high as its parent along its arrow) moves to point at a view */
+
+    private View anchorView;
+    private float anchorX = Float.NaN, anchorY;
+    private float anchorGap, anchorOffsetX;
+    private final int[] anchorLocation = new int[2];
+
+    /** The space between the arrow's tip and the view it points at. */
+    public HintView2 setAnchorGap(float gapPx) {
+        anchorGap = gapPx;
+        return this;
+    }
+
+    /** Moves the point on the view the arrow points at along x. */
+    public HintView2 setAnchorOffsetX(float offsetPx) {
+        anchorOffsetX = offsetPx;
+        return this;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (changed && shown) {
+            updatePosition();
+        }
+    }
+
+    /** Points at the middle of the view's side; false when already shown for it (then the position is updated). */
+    public boolean showForView(View view, boolean animated) {
+        final boolean same = shown && anchorView == view;
+        anchorView = view;
+        anchorX = Float.NaN;
+        updatePosition();
+        if (same) {
+            return false;
+        }
+        show();
+        if (!animated) {
+            show.force(true);
+        }
+        return true;
+    }
+
+    /** Points at x, y in the coordinates of the parent. */
+    public void showAt(float x, float y, boolean animated) {
+        anchorView = null;
+        anchorX = x;
+        anchorY = y;
+        updatePosition();
+        if (shown) {
+            return;
+        }
+        show();
+        if (!animated) {
+            show.force(true);
+        }
+    }
+
+    public boolean isShowing() {
+        return shown;
+    }
+
+    @Nullable
+    public View getAnchorView() {
+        return anchorView;
+    }
+
+    /** Follows the view it points at, e.g. after a scroll. */
+    public void updatePosition() {
+        if (!(getParent() instanceof View) || anchorView == null && Float.isNaN(anchorX)) {
+            return;
+        }
+        if (!isLaidOut()) {
+            post(this::updatePosition);
+            return;
+        }
+        float x, y;
+        if (anchorView != null) {
+            anchorView.getLocationInWindow(anchorLocation);
+            final float left = anchorLocation[0], top = anchorLocation[1];
+            ((View) getParent()).getLocationInWindow(anchorLocation);
+            float l = left - anchorLocation[0];
+            final float t = top - anchorLocation[1];
+            final int w = anchorView.getWidth(), h = anchorView.getHeight();
+            l += anchorOffsetX;
+            switch (direction) {
+                case DIRECTION_LEFT: x = l + w + anchorGap; y = t + h / 2f; break;
+                case DIRECTION_TOP: x = l + w / 2f; y = t + h + anchorGap; break;
+                case DIRECTION_RIGHT: x = l - anchorGap; y = t + h / 2f; break;
+                default: x = l + w / 2f; y = t - anchorGap; break;
+            }
+        } else {
+            x = anchorX;
+            y = anchorY;
+        }
+        switch (direction) {
+            case DIRECTION_LEFT:
+                setTranslationX(x - (getLeft() + getPaddingLeft()));
+                setJointPx(0, y - getTop() - getPaddingTop());
+                break;
+            case DIRECTION_TOP:
+                setTranslationY(y - (getTop() + getPaddingTop()));
+                setJointPx(0, x - getLeft() - getPaddingLeft());
+                break;
+            case DIRECTION_RIGHT:
+                setTranslationX(x - (getLeft() + getWidth() - getPaddingRight()));
+                setJointPx(0, y - getTop() - getPaddingTop());
+                break;
+            default:
+                setTranslationY(y - (getTop() + getHeight() - getPaddingBottom()));
+                setJointPx(0, x - getLeft() - getPaddingLeft());
+                break;
+        }
+    }
+
     public TextPaint getTextPaint() {
         if (multiline) {
             return textPaint;
@@ -635,7 +805,9 @@ public class HintView2 extends View {
     }
 
     public HintView2 show() {
-        prepareBlur();
+        if (glass == null) {
+            prepareBlur();
+        }
         if (shown) {
             bounceShow();
         }
@@ -750,7 +922,12 @@ public class HintView2 extends View {
     }
 
     private void makeLayout(CharSequence text, int width) {
-        textLayout = new StaticLayout(text, textPaint, width, textLayoutAlignment, 1f, 0f, false);
+        float spacingAdd = 0;
+        if (lineHeight > 0) { // [TOOLTIP-GLASS]
+            final Paint.FontMetrics fm = textPaint.getFontMetrics();
+            spacingAdd = lineHeight - (fm.descent - fm.ascent);
+        }
+        textLayout = new StaticLayout(text, textPaint, width, textLayoutAlignment, 1f, spacingAdd, false);
         float left = width, right = 0;
         for (int i = 0; i < textLayout.getLineCount(); ++i) {
             left = Math.min(left, textLayout.getLineLeft(i));
@@ -790,7 +967,140 @@ public class HintView2 extends View {
     private LinearGradient flickerStrokeGradient;
     private long flickerStart;
 
+    // [TOOLTIP-GLASS] opt-in frosted backdrop: the source's content blurred behind the bubble, a dark fill, a rim and a shadow (Android 12+)
+    private View frostedSource;
+    private android.graphics.RenderNode frostedNode;
+    private float frostedBlur = -1;
+    private final int[] frostedLocA = new int[2], frostedLocB = new int[2];
+    private Paint frostedMask, frostedSrcIn, frostedFill, frostedRim, frostedShadow;
+    private final Path frostedShape = new Path();
+    public static final float FROSTED_BLUR_DP = 12f;
+    public static final int FROSTED_FILL = 0x80000000;
+    public static final float FROSTED_RIM_DP = .66f;
+    public static final int FROSTED_RIM = 0x1FFFFFFF;
+    public static final int FROSTED_SHADOW = 0x1F000000;
+
+    private float lineHeight;
+    private float frostedTipRadius = dpf2(2.5f), frostedFilletRadius = dpf2(4);
+
+    /** The text's line height in dp (0: the font's own). */
+    public HintView2 setLineHeight(float dp) {
+        lineHeight = dpf2(dp);
+        return this;
+    }
+
+    /** The frosted bubble's tail: its tip's rounding and the fillets into the body, in dp. */
+    public HintView2 setFrostedTail(float tipRadiusDp, float filletRadiusDp) {
+        frostedTipRadius = dpf2(tipRadiusDp);
+        frostedFilletRadius = dpf2(filletRadiusDp);
+        return this;
+    }
+
+    /**
+     * The frosted bubble as one shape: the body united with a rounded tail whose base runs into it through fillets.
+     */
+    private void buildFrostedShape(Path out) {
+        out.rewind();
+        out.addRoundRect(bounds, rounding, rounding, Path.Direction.CW);
+        if (direction != DIRECTION_TOP && direction != DIRECTION_BOTTOM) return;
+        final float sign = direction == DIRECTION_TOP ? -1f : 1f;
+        final float baseY = direction == DIRECTION_TOP ? bounds.top : bounds.bottom;
+        final float tipX = arrowX, tipY = baseY + sign * arrowHeight;
+        final float bl = tipX - arrowHalfWidth, br = tipX + arrowHalfWidth;
+        final float side = (float) Math.hypot(arrowHalfWidth, arrowHeight);
+        final float ux = arrowHalfWidth / side, uy = arrowHeight / side;
+        final float f = Math.min(frostedFilletRadius, side / 2f), t = Math.min(frostedTipRadius, side / 2f);
+        final Path tail = new Path();
+        tail.moveTo(bl - f, baseY);
+        tail.quadTo(bl, baseY, bl + ux * f, baseY + sign * uy * f);                // fillet into the body
+        tail.lineTo(tipX - ux * t, tipY - sign * uy * t);
+        tail.quadTo(tipX, tipY, tipX + ux * t, tipY - sign * uy * t);                // the rounded tip
+        tail.lineTo(br - ux * f, baseY + sign * uy * f);
+        tail.quadTo(br, baseY, br + f, baseY);                                        // fillet into the body
+        tail.lineTo(br + f, baseY - sign * dpf2(2));
+        tail.lineTo(bl - f, baseY - sign * dpf2(2));
+        tail.close();
+        out.op(tail, Path.Op.UNION);
+    }
+
+    /** Opt-in: the bubble frosts {@code source}'s content behind it (call {@link #invalidate()} when the source moves). */
+    public HintView2 setFrostedBackdrop(View source) {
+        frostedSource = source;
+        invalidate();
+        return this;
+    }
+
+    private boolean drawFrostedBackdrop(Canvas canvas, float alpha) {
+        if (frostedSource == null || Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated()
+            || frostedSource.getWidth() <= 0 || getWidth() <= 0 || boundsWithArrow.isEmpty()) return false;
+        final float blur = dpf2(FROSTED_BLUR_DP);
+        if (frostedNode == null) frostedNode = new android.graphics.RenderNode("hintFrosted");
+        if (frostedBlur != blur) {
+            frostedBlur = blur;
+            frostedNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP));
+        }
+        final int ext = (int) (blur * 2) + 1;
+        final int l = boundsWithArrow.left - ext, t = boundsWithArrow.top - ext;
+        final int w = boundsWithArrow.width() + 2 * ext, h = boundsWithArrow.height() + 2 * ext;
+        frostedSource.getLocationInWindow(frostedLocA);
+        getLocationInWindow(frostedLocB);
+        frostedNode.setPosition(0, 0, w, h);
+        final android.graphics.RecordingCanvas rc = frostedNode.beginRecording(w, h);
+        rc.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        rc.translate(frostedLocA[0] - frostedLocB[0] - l, frostedLocA[1] - frostedLocB[1] - t);
+        frostedSource.draw(rc);
+        frostedNode.endRecording();
+        if (frostedMask == null) {
+            frostedMask = new Paint(Paint.ANTI_ALIAS_FLAG);
+            frostedSrcIn = new Paint();
+            frostedSrcIn.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            frostedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            frostedRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+            frostedRim.setStyle(Paint.Style.STROKE);
+            frostedShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        buildFrostedShape(frostedShape);
+        final android.graphics.PathEffect pe = null;
+        // the shadow, under everything
+        frostedShadow.setPathEffect(pe);
+        frostedShadow.setColor(0x01000000);
+        frostedShadow.setShadowLayer(dpf2(8), 0, dpf2(4), Theme.multAlpha(FROSTED_SHADOW, alpha));
+        canvas.drawPath(frostedShape, frostedShadow);
+        // the blurred backdrop, cut to the bubble (body + tail) by an anti-aliased mask
+        frostedMask.setPathEffect(pe);
+        frostedMask.setColor(0xFF000000);
+        frostedMask.setAlpha((int) (0xFF * alpha));
+        final int sc = canvas.saveLayer(l, t, l + w, t + h, null);
+        canvas.drawPath(frostedShape, frostedMask);
+        canvas.saveLayer(l, t, l + w, t + h, frostedSrcIn);
+        canvas.translate(l, t);
+        canvas.drawRenderNode(frostedNode);
+        canvas.restoreToCount(sc);
+        // the dark fill over it
+        frostedFill.setPathEffect(pe);
+        frostedFill.setColor(Theme.multAlpha(FROSTED_FILL, alpha));
+        canvas.drawPath(frostedShape, frostedFill);
+        // the inner rim along the whole shape, as filled (corner effect applied)
+        frostedRim.setStrokeWidth(dpf2(FROSTED_RIM_DP) * 2f);
+        frostedRim.setColor(Theme.multAlpha(FROSTED_RIM, alpha));
+        canvas.save();
+        canvas.clipPath(frostedShape);
+        canvas.drawPath(frostedShape, frostedRim);
+        canvas.restore();
+        return true;
+    }
+
     protected void drawBgPath(Canvas canvas, float alpha) {
+        if (frostedSource != null && drawFrostedBackdrop(canvas, alpha)) {
+            drawFlicker(canvas);
+            return;
+        }
+        if (glass != null) {
+            glass.setAlpha(Math.max(1, (int) (0xFF * alpha)));
+            glass.draw(canvas);
+            drawFlicker(canvas);
+            return;
+        }
         if (blurBackgroundPaint != null) {
             canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), 0xFF, Canvas.ALL_SAVE_FLAG);
             canvas.drawPath(path, blurBackgroundPaint);
@@ -809,6 +1119,10 @@ public class HintView2 extends View {
         backgroundPaint.setAlpha((int) (wasAlpha * alpha));
         canvas.drawPath(path, backgroundPaint);
         backgroundPaint.setAlpha(wasAlpha);
+        drawFlicker(canvas);
+    }
+
+    private void drawFlicker(Canvas canvas) {
         if (flicker) {
             final int delay = 4, duration = 1000;
             final int gradientWidth = dp(64);
@@ -840,6 +1154,10 @@ public class HintView2 extends View {
             invalidate();
         }
         if (showT <= 0) {
+            if (glass != null) {
+                // hidden: nothing to capture under it
+                glass.setAlpha(0);
+            }
             return;
         }
 
@@ -862,6 +1180,7 @@ public class HintView2 extends View {
         final float height = innerPadding.top + contentHeight + innerPadding.bottom;
         if (!pathSet || Math.abs(width - pathLastWidth) > 0.1f || Math.abs(height - pathLastHeight) > 0.1f) {
             fillPath(path, pathLastWidth = width, pathLastHeight = height, 0.0f, bounds, boundsWithArrow);
+            updateGlassShape();
             if (flicker) {
                 fillPath(flickerStrokePath, width, height, flickerStrokePathExtrude, flickerBounds, null);
             }
@@ -1079,7 +1398,7 @@ public class HintView2 extends View {
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return who == textDrawable || who == selectorDrawable || who == icon || super.verifyDrawable(who);
+        return who == textDrawable || who == selectorDrawable || who == icon || who == glass || super.verifyDrawable(who);
     }
 
     @Override

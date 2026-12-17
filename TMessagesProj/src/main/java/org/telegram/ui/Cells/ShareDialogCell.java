@@ -23,6 +23,8 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.Layout;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -41,6 +43,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
@@ -54,15 +57,18 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CheckBox2;
+import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.PremiumGradient;
 import org.telegram.ui.Components.RLottieDrawable;
+import org.telegram.ui.Components.ScamDrawable;
 import org.telegram.ui.Components.Text;
 import org.telegram.ui.Stars.StarsIntroActivity;
 
@@ -137,7 +143,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
             }
         };
         NotificationCenter.listenEmojiLoading(nameTextView);
-        nameTextView.setTextColor(getThemedColor(premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack));
+        ThemeBind.textColor(nameTextView, premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack, resourcesProvider);
         nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         nameTextView.setMaxLines(2);
         nameTextView.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -146,7 +152,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
         addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 6, currentType == TYPE_CREATE ? 58 : 66, 6, 0));
 
         topicTextView = new SimpleTextView(context);
-        topicTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        ThemeBind.textColor(topicTextView, Theme.key_dialogTextBlack, resourcesProvider);
         topicTextView.setTextSize(12);
         topicTextView.setMaxLines(2);
         topicTextView.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -165,13 +171,13 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
         });
         addView(checkBox, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 19, currentType == TYPE_CREATE ? -40 : 42, 0, 0));
 
-        setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), dp(2), dp(2)));
+        ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), dp(2), dp(2)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.userIsPremiumBlockedUpadted);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.userIsPremiumBlockedUpadted);
     }
 
     @Override
@@ -188,7 +194,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
             if (premiumBlocked != DialogObject.isPremiumBlocked(r) || starsPriceBlocked != starsPrice) {
                 premiumBlocked = DialogObject.isPremiumBlocked(r);
                 starsPriceBlocked = starsPrice;
-                nameTextView.setTextColor(getThemedColor(premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack));
+                ThemeBind.textColor(nameTextView, premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack, resourcesProvider);
                 invalidate();
             }
         }
@@ -201,6 +207,18 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
 
     protected String repostToCustomName() {
         return LocaleController.getString(R.string.FwdMyStory);
+    }
+
+    // a private chat the server marked as spam gets the SPAM badge after the name, as in the chat list
+    private CharSequence withSpamBadge(CharSequence name) {
+        final ScamDrawable drawable = new ScamDrawable(11, ScamDrawable.TYPE_SPAM);
+        drawable.setColor(Theme.getColor(Theme.key_chats_draft, resourcesProvider));
+        final ColoredImageSpan span = new ColoredImageSpan(drawable, ColoredImageSpan.ALIGN_CENTER);
+        span.recolorDrawable = false;
+        final SpannableStringBuilder sb = new SpannableStringBuilder(name);
+        sb.append("  ");
+        sb.setSpan(span, sb.length() - 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
     }
 
     public void setDialog(long uid, boolean checked, CharSequence name) {
@@ -216,7 +234,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
             final TL_account.RequirementToContact r = MessagesController.getInstance(currentAccount).isUserContactBlocked(uid);
             premiumBlocked = DialogObject.isPremiumBlocked(r);
             starsPriceBlocked = DialogObject.getMessagesStarsPrice(r);
-            nameTextView.setTextColor(getThemedColor(premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack));
+            ThemeBind.textColor(nameTextView, premiumBlocked ? Theme.key_windowBackgroundWhiteGrayText5 : Theme.key_dialogTextBlack, resourcesProvider);
             premiumBlockedT.force(premiumBlocked);
             starsBlockedT.force(starsPriceBlocked > 0);
             invalidate();
@@ -230,13 +248,18 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
                 avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
                 imageView.setImage(null, null, avatarDrawable, user);
             } else {
+                CharSequence userName;
                 if (name != null) {
-                    nameTextView.setText(UserConfig.getChatTitleOverride(currentAccount, uid, name.toString()));
+                    userName = UserConfig.getChatTitleOverride(currentAccount, uid, name.toString());
                 } else if (user != null) {
-                    nameTextView.setText(UserConfig.getChatTitleOverride(currentAccount, user.id, ContactsController.formatName(user.first_name, user.last_name)));
+                    userName = UserConfig.getChatTitleOverride(currentAccount, user.id, ContactsController.formatName(user.first_name, user.last_name));
                 } else {
-                    nameTextView.setText("");
+                    userName = "";
                 }
+                if (user != null && MessagesController.getInstance(currentAccount).isDialogSpam(uid)) {
+                    userName = withSpamBadge(userName);
+                }
+                nameTextView.setText(userName);
                 imageView.setForUserOrChat(user, avatarDrawable);
             }
             imageView.setRoundRadius(dp(28));
@@ -473,6 +496,8 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
 
         private final RLottieDrawable lottieDrawable;
         private final Drawable drawable;
+        private final Theme.ResourcesProvider resourcesProvider;
+        private int gradientColor1, gradientColor2;
 
         public RepostStoryDrawable(Context context, View parentView, boolean animate, Theme.ResourcesProvider resourcesProvider) {
             this(context, parentView, animate, R.drawable.large_repost_story, resourcesProvider);
@@ -483,9 +508,12 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
         }
 
         public RepostStoryDrawable(Context context, View parentView, boolean animate, @DrawableRes int drawableRes, Theme.ResourcesProvider resourcesProvider) {
+            this.resourcesProvider = resourcesProvider;
+            gradientColor1 = Theme.getColor(Theme.key_stories_circle1, resourcesProvider);
+            gradientColor2 = Theme.getColor(Theme.key_stories_circle2, resourcesProvider);
             gradient = new LinearGradient(0, 0, dp(56), dp(56), new int[] {
-                Theme.getColor(Theme.key_stories_circle1, resourcesProvider),
-                Theme.getColor(Theme.key_stories_circle2, resourcesProvider)
+                gradientColor1,
+                gradientColor2
             }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
             paint.setShader(gradient);
 
@@ -501,9 +529,25 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
             }
         }
 
+        // the gradient is rebuilt only when the theme colors changed since it was made
+        private void checkThemeColors() {
+            try {
+                final int c1 = Theme.getColor(Theme.key_stories_circle1, resourcesProvider);
+                final int c2 = Theme.getColor(Theme.key_stories_circle2, resourcesProvider);
+                if (c1 != gradientColor1 || c2 != gradientColor2) {
+                    gradientColor1 = c1;
+                    gradientColor2 = c2;
+                    paint.setShader(new LinearGradient(0, 0, dp(56), dp(56), new int[] { c1, c2 }, new float[] { 0, 1 }, Shader.TileMode.CLAMP));
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+
         int alpha = 0xFF;
         @Override
         public void draw(@NonNull Canvas canvas) {
+            checkThemeColors();
             canvas.save();
             canvas.translate(getBounds().left, getBounds().top);
             AndroidUtilities.rectTmp.set(0, 0, getBounds().width(), getBounds().height());

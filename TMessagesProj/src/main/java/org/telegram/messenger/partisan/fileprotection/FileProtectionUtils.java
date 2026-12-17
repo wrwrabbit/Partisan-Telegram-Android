@@ -1,11 +1,27 @@
 package org.telegram.messenger.partisan.fileprotection;
 
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 
 public class FileProtectionUtils {
     public static boolean encryptionEnabledByConfig(int account) {
         return FileProtectionSettings.encryptDatabase.get().orElse(true) && fileProtectionEnabledForAccount(account)
                 && isSlotInUse(account);
+    }
+
+    public static boolean shouldKeepChatPrefsInMemoryOnly(int account) {
+        if (encryptionEnabledByConfig(account)) {
+            return true;
+        }
+        if (!FileProtectionSettings.storeDataInMemoryOnly.get().orElse(true)
+                || !FileProtectionSettings.storeChatsInMemoryOnly.get().orElse(true)) {
+            return false;
+        }
+        if (FakePasscodeUtils.isFakePasscodeActivated()
+                && !FileProtectionSettings.fileProtectionWorksWhenFakePasscodeActivated.get().orElse(true)) {
+            return false;
+        }
+        return fileProtectionEnabledForAccount(account);
     }
 
     public static boolean authTokenEncryptionEnabledByConfig(int account) {

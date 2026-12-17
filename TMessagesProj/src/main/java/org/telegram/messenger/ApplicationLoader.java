@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import org.telegram.messenger.simbinding.SimBindController;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
@@ -262,6 +263,8 @@ public class ApplicationLoader extends Application {
             e.printStackTrace();
         }
 
+        LiteMode.registerBatteryReceiver();
+
         try {
             PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
             isScreenOn = pm.isScreenOn();
@@ -291,6 +294,7 @@ public class ApplicationLoader extends Application {
             if (user != null) {
                 MessagesController.getInstance(a).putUser(user, true);
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
+                FeedReports.resume(a);
             }
         }
         FakePasscodeUtils.autoAddHidingsToAllFakePasscodes();
@@ -308,6 +312,12 @@ public class ApplicationLoader extends Application {
             DownloadController.getInstance(a);
         }
         BillingController.getInstance().startConnection();
+        // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
+        // frame does not wait for it.
+        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
+            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+        }), 3000);
     }
 
     private static void checkFiledCopiedFromOldTelegram() {
@@ -356,6 +366,11 @@ public class ApplicationLoader extends Application {
 
         super.onCreate();
 
+        // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 
@@ -403,6 +418,16 @@ public class ApplicationLoader extends Application {
                 super.onActivityStarted(activity);
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
+                    SimBindController.onAppForeground();
+                }
+            }
+
+            @Override
+            public void onActivityStopped(Activity activity) {
+                final boolean wasInBackground = isBackground();
+                super.onActivityStopped(activity);
+                if (!wasInBackground && isBackground()) {
+                    SimBindController.onAppBackground();
                 }
             }
         };
@@ -456,7 +481,7 @@ public class ApplicationLoader extends Application {
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", true);
         }
         if (enabled) {
             try {
@@ -472,6 +497,10 @@ public class ApplicationLoader extends Application {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        // The widget engine's isolated process skips the client's start in onCreate, and so does every callback after it.
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
         try {
             LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
             AndroidUtilities.checkDisplaySize(applicationContext, newConfig);

@@ -163,6 +163,17 @@ public class FileProtectionDbEncryption {
         return " KEY \"x'" + Utilities.bytesToHex(key) + "'\"";
     }
 
+    public static byte[] getKeySpecForEncryptedFileOrThrow(int account, File dbFile) throws Exception {
+        if (!encryptionSupported() || !hasContent(dbFile) || !isEncrypted(dbFile)) {
+            return null;
+        }
+        byte[] key = FileProtectionEncryptionKeyStore.getKeyIfExists(KeyType.DATABASE, account);
+        if (key == null) {
+            throw new IllegalStateException("database encryption key is unavailable");
+        }
+        return toKeySpec(key);
+    }
+
     static boolean encryptionSupported() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
     }
