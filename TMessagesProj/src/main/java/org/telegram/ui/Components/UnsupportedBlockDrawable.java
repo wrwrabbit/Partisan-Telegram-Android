@@ -45,9 +45,6 @@ public class UnsupportedBlockDrawable extends Drawable {
     private final ClickHelper clickHelper = new ClickHelper(new ClickHelper.Delegate() {
         @Override
         public boolean needClickAt(View view, float x, float y) {
-            if (buttonLayout == null) {
-                return false;
-            }
             final int p = dp(9);
             buttonRect.inset(-p, -p);
             final boolean result = buttonRect.contains(x, y);
@@ -146,19 +143,13 @@ public class UnsupportedBlockDrawable extends Drawable {
     public int measure(int width) {
         measuredWidth = width;
 
-        final int textWidth;
-        if (TextUtils.isEmpty(buttonText)) {
-            buttonLayout = null;
-            buttonRect.setEmpty();
-            textWidth = Math.max(0, width - textLeft - dp(11));
-        } else {
-            final float buttonTextWidth = buttonTextPaint.measureText(buttonText, 0, buttonText.length());
-            final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
-            buttonLayout = new StaticLayout(
-                    buttonText, buttonTextPaint, (int) Math.ceil(buttonTextWidth),
-                    Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
-            textWidth = Math.max(0, width - textLeft - buttonW - buttonGap - dp(11));
-        }
+        final float buttonTextWidth = buttonTextPaint.measureText(buttonText, 0, buttonText.length());
+        final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
+        buttonLayout = new StaticLayout(
+                buttonText, buttonTextPaint, (int) Math.ceil(buttonTextWidth),
+                Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+
+        final int textWidth = width - textLeft - buttonW - buttonGap - dp(11);
         final CharSequence titleEllipsized = TextUtils.ellipsize(title, titlePaint, textWidth, TextUtils.TruncateAt.END);
         titleLayout = new StaticLayout(
                 titleEllipsized, titlePaint, textWidth,
@@ -177,7 +168,7 @@ public class UnsupportedBlockDrawable extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (titleLayout == null || subtitleLayout == null) return;
+        if (titleLayout == null || subtitleLayout == null || buttonLayout == null) return;
 
         final int left = getBounds().left;
         final int right = getBounds().right;
@@ -193,29 +184,27 @@ public class UnsupportedBlockDrawable extends Drawable {
         subtitleLayout.draw(canvas);
         canvas.restore();
 
-        if (buttonLayout != null) {
-            final float buttonTextWidth = buttonLayout.getWidth();
-            final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
-            final int buttonRight = right - dp(11);
-            final int buttonLeft = buttonRight - buttonW;
-            final int buttonTop = cy - buttonHeight / 2;
+        final float buttonTextWidth = buttonLayout.getWidth();
+        final int buttonW = (int) (buttonTextWidth + buttonPaddingH * 2);
+        final int buttonRight = right - dp(11);
+        final int buttonLeft = buttonRight - buttonW;
+        final int buttonTop = cy - buttonHeight / 2;
 
-            buttonRect.set(buttonLeft, buttonTop, buttonRight, buttonTop + buttonHeight);
+        buttonRect.set(buttonLeft, buttonTop, buttonRight, buttonTop + buttonHeight);
 
-            final float s = buttonBounce.getScale(0.05f);
-            canvas.save();
-            canvas.scale(s, s, buttonRect.centerX(), buttonRect.centerY());
-            final int bgColor = Theme.multAlpha(0xFFFFFFFF, 0.18f);
-            canvas.drawRoundRect(buttonRect, buttonRadius, buttonRadius, buttonBackgroundPaint);
-            canvas.save();
-            canvas.translate(
-                    buttonLeft + buttonPaddingH,
-                    buttonTop + (buttonHeight - buttonLayout.getHeight()) / 2f
-            );
-            buttonLayout.draw(canvas);
-            canvas.restore();
-            canvas.restore();
-        }
+        final float s = buttonBounce.getScale(0.05f);
+        canvas.save();
+        canvas.scale(s, s, buttonRect.centerX(), buttonRect.centerY());
+        final int bgColor = Theme.multAlpha(0xFFFFFFFF, 0.18f);
+        canvas.drawRoundRect(buttonRect, buttonRadius, buttonRadius, buttonBackgroundPaint);
+        canvas.save();
+        canvas.translate(
+                buttonLeft + buttonPaddingH,
+                buttonTop + (buttonHeight - buttonLayout.getHeight()) / 2f
+        );
+        buttonLayout.draw(canvas);
+        canvas.restore();
+        canvas.restore();
 
 
         DrawableUtils.setBounds(bubbleDrawable, left + dp(29.66f), cy + 1, Gravity.CENTER);

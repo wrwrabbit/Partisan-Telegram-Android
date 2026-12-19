@@ -3,6 +3,7 @@ package org.telegram.messenger.partisan.ui;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -172,6 +173,7 @@ public class ChatsAndChannelsSettingsFragment extends PartisanBaseFragment {
                         newValue -> {
                             PartisanTelegramSettings.showPartisanUnsupportedMediaText.set(newValue);
                             Utils.updateMessagesPreview();
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.htmlMessagesBlockStateChanged);
                         }),
                 new DescriptionItem(this, getString(R.string.PartisanUnsupportedMediaSettingInfo)),
         };

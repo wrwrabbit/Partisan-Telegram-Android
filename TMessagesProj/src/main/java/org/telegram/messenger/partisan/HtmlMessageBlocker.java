@@ -16,6 +16,10 @@ public class HtmlMessageBlocker {
                 && !FakePasscodeUtils.isFakePasscodeActivated();
     }
 
+    public static boolean shouldShowBlockedSubtitle() {
+        return PartisanTelegramSettings.showPartisanUnsupportedMediaText.get().orElse(true);
+    }
+
     public static void setBlocked(boolean blocked) {
         PartisanTelegramSettings.blockHtmlMessages.set(blocked);
         onPolicyChanged();

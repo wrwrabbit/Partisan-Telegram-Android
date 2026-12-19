@@ -151,6 +151,7 @@ public class RichMessageLayout {
     public final MessageObject messageObject;
     public TL_iv.RichMessage richMessage;
     private final boolean htmlWidgetsBlocked = org.telegram.messenger.partisan.HtmlMessageBlocker.isBlocked();
+    private final boolean showBlockedHtmlSubtitle = org.telegram.messenger.partisan.HtmlMessageBlocker.shouldShowBlockedSubtitle();
     public boolean isPart;
 
     public static final int PART_MAX_HEIGHT_DP = 900;
@@ -286,6 +287,7 @@ public class RichMessageLayout {
         return (
             richMessage != newRichMessage ||
             htmlWidgetsBlocked != org.telegram.messenger.partisan.HtmlMessageBlocker.isBlocked() ||
+            (htmlWidgetsBlocked && showBlockedHtmlSubtitle != org.telegram.messenger.partisan.HtmlMessageBlocker.shouldShowBlockedSubtitle()) ||
             fontSize != SharedConfig.fontSize ||
             Math.abs(density - AndroidUtilities.density) > 0.1f ||
             maxWidth != this.maxWidth

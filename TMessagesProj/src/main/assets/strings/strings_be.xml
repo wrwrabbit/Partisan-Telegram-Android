@@ -410,8 +410,8 @@
     <string name="ShowQuotedLabel">Паказваць «%s»</string>
     <string name="AccidentalActionsProtection">Ахова ад выпадковых дзеянняў</string>
     <string name="CancelDataTransfer">Адмяніць перанос дадзеных</string>
-    <string name="PartisanUnsupportedMediaSetting">Партызанскае паведамленне-заглушка</string>
-    <string name="PartisanUnsupportedMediaSettingInfo">Калі паведамленне не падтрымліваецца, будзе паказвацца паведамленне пра хуткі выхад Партызанскага Тэлеграма. Адключыце, каб паказваць стандартнае паведамленне.</string>
+    <string name="PartisanUnsupportedMediaSetting">Партызанскія паведамленні-заглушкі</string>
+    <string name="PartisanUnsupportedMediaSettingInfo">Згадваць Партызанскі Тэлеграм у заглушках для непадтрыманых і заблакіраваных HTML-паведамленняў. Адключыце, каб паказваць нейтральныя заглушкі без згадкі Партызанскага Тэлеграма.</string>
     <string name="ShowNewsTab">Паказваць укладку «Навіны»</string>
     <string name="ShowNewsTabInfo">Калі адключыць, укладка навін будзе заменена на ўкладку «Кантакты». Нават калі несапраўдны код блакіроўкі актываваны.</string>
     <string name="BlockHtmlMessages">Блакіраваць HTML-паведамленні</string>

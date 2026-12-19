@@ -10,6 +10,7 @@ import android.text.SpannableStringBuilder;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UnsupportedBlockDrawable;
 
@@ -23,8 +24,10 @@ public class BlockedHtmlWidgetBlock extends RichMessageLayout.RichBlock {
         Theme.ResourcesProvider resourcesProvider = getResourcesProvider();
         unsupportedBlockDrawable = new UnsupportedBlockDrawable(resourcesProvider);
         unsupportedBlockDrawable.setTitle(LocaleController.getString(R.string.HtmlMessageBlockedTitle));
-        unsupportedBlockDrawable.setSubtitle(LocaleController.getString(R.string.HtmlMessageBlockedText));
-        unsupportedBlockDrawable.setButtonText(null);
+        unsupportedBlockDrawable.setSubtitle(HtmlMessageBlocker.shouldShowBlockedSubtitle()
+                ? LocaleController.getString(R.string.HtmlMessageBlockedText)
+                : "");
+        unsupportedBlockDrawable.setButtonText("");
         blockWidth = this.maxWidth;
         blockHeight = unsupportedBlockDrawable.measure(blockWidth);
     }
