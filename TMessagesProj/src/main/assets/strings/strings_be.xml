@@ -414,4 +414,8 @@
     <string name="PartisanUnsupportedMediaSettingInfo">Калі паведамленне не падтрымліваецца, будзе паказвацца паведамленне пра хуткі выхад Партызанскага Тэлеграма. Адключыце, каб паказваць стандартнае паведамленне.</string>
     <string name="ShowNewsTab">Паказваць укладку «Навіны»</string>
     <string name="ShowNewsTabInfo">Калі адключыць, укладка навін будзе заменена на ўкладку «Кантакты». Нават калі несапраўдны код блакіроўкі актываваны.</string>
+    <string name="BlockHtmlMessages">Блакіраваць HTML-паведамленні</string>
+    <string name="BlockHtmlMessagesInfo">Забараніць запуск HTML-паведамленняў. У рэжыме несапраўднага кода блакіроўкі HTML-паведамленні працуюць як звычайна.</string>
+    <string name="HtmlMessageBlockedTitle">HTML-паведамленне заблакіравана</string>
+    <string name="HtmlMessageBlockedText">HTML-паведамленні заблакіраваны ў наладах Партызанскага Тэлеграма.</string>
 </resources>

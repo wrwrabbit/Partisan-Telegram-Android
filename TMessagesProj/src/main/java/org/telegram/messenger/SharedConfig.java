@@ -43,6 +43,7 @@ import org.json.JSONObject;
 import org.telegram.messenger.fakepasscode.results.ActionsResult;
 import org.telegram.messenger.fakepasscode.FakePasscode;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionSettings;
@@ -1194,6 +1195,7 @@ public class SharedConfig {
         }
         boolean originalAppDisguiseChanged = (oldIndex == -1) != (fakePasscodeActivatedIndex == -1);
         if (originalAppDisguiseChanged) {
+            HtmlMessageBlocker.onPolicyChanged();
             AndroidUtilities.runOnUIThread(() ->
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged)
             );
@@ -1305,9 +1307,13 @@ public class SharedConfig {
                         for (FakePasscode p: fakePasscodes) {
                             p.onDelete();
                         }
+                        boolean wasFakeActivated = fakePasscodeActivatedIndex != -1;
                         fakePasscodes.clear();
                         fakePasscodeActivatedIndex = -1;
                         saveConfig();
+                        if (wasFakeActivated) {
+                            HtmlMessageBlocker.onPolicyChanged();
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }

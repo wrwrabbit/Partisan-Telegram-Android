@@ -3183,6 +3183,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.botForumDraftDelete)
             .add(NotificationCenter.joinedGroup)
             .addGlobal(NotificationCenter.emojiLoaded)
+            .addGlobal(NotificationCenter.htmlMessagesBlockStateChanged)
             .addGlobal(NotificationCenter.invalidateMotionBackground)
             .addGlobal(NotificationCenter.didSetNewWallpapper)
             .addGlobal(NotificationCenter.didApplyNewTheme)
@@ -23688,6 +23689,18 @@ public class ChatActivity extends BaseFragment implements
                     }
                 });
                 showDialog(alert);
+            }
+        } else if (id == NotificationCenter.htmlMessagesBlockStateChanged) {
+            boolean changed = false;
+            for (MessageObject msg : messages) {
+                if (MessageObject.getMedia(msg) instanceof TLRPC.TL_messageMediaWidget) {
+                    msg.generateLayout(null);
+                    msg.forceUpdate = true;
+                    changed = true;
+                }
+            }
+            if (changed && chatAdapter != null) {
+                chatAdapter.notifyDataSetChanged();
             }
         } else if (id == NotificationCenter.emojiLoaded) {
             if (chatListView != null) {

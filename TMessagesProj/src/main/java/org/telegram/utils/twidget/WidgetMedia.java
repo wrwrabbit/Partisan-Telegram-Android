@@ -648,8 +648,14 @@ public final class WidgetMedia {
             if (!WidgetSandboxSession.disabledByConfig()) return;
             toMeasure.clear();
             for (Entry entry : entries.values()) {
-                if (entry.message != null && entry.message.hasSession()) entry.message.unload();
+                if (entry.message != null) {
+                    if (entry.message.hasSession()) {
+                        entry.message.unload();
+                    }
+                    entry.message.dropSnapshot();
+                }
             }
+            updatePolls();
         });
     }
 
@@ -990,7 +996,7 @@ public final class WidgetMedia {
      * `with_wallet` when it asks for the user's wallet card (docs/sdk-v1.md §5.13).
      */
     private static void request(Entry entry, WidgetSandboxMessage message, long id, String data, boolean wallet) {
-        if (entry == null || !entry.canQuery || wallet && !walletAvailable(entry)) {
+        if (WidgetSandboxSession.disabledByConfig() || entry == null || !entry.canQuery || wallet && !walletAvailable(entry)) {
             message.answerRequest(id, WidgetSandboxSession.REQUEST_FAILED, null);
             return;
         }
@@ -1083,6 +1089,10 @@ public final class WidgetMedia {
      * the widget gets the bot's answer (docs/sdk-v1.md §5.13).
      */
     private static void wallet(Entry entry, WidgetSandboxMessage message, long id, JSONObject call) {
+        if (WidgetSandboxSession.disabledByConfig()) {
+            message.answerRequest(id, WidgetSandboxSession.REQUEST_FAILED, null);
+            return;
+        }
         TLRPC.User bot = entry == null || entry.botId == 0 ? null : MessagesController.getInstance(entry.account).getUser(entry.botId);
         BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (entry == null || !walletAvailable(entry) || bot == null || !bot.bot) {
@@ -1167,10 +1177,12 @@ public final class WidgetMedia {
     /** UI: polls exactly the shared widgets with a watching widget on screen; the first poll after one period. */
     private static void updatePolls() {
         HashMap<String, Entry> wanted = new HashMap<>();
-        for (Entry entry : entries.values()) {
-            if (entry.widgetId == 0 && !entry.profile || entry.preview || entry.shown == 0 || appPaused) continue;
-            if (entry.message == null || !entry.message.watchesPublicData()) continue;
-            wanted.put(pollKey(entry), entry);
+        if (!WidgetSandboxSession.disabledByConfig()) {
+            for (Entry entry : entries.values()) {
+                if (entry.widgetId == 0 && !entry.profile || entry.preview || entry.shown == 0 || appPaused) continue;
+                if (entry.message == null || !entry.message.watchesPublicData()) continue;
+                wanted.put(pollKey(entry), entry);
+            }
         }
         for (java.util.Iterator<java.util.Map.Entry<String, Poll>> i = polls.entrySet().iterator(); i.hasNext(); ) {
             java.util.Map.Entry<String, Poll> item = i.next();
@@ -1349,6 +1361,9 @@ public final class WidgetMedia {
 
         @Override
         public void onAction(WidgetSandboxMessage message, JSONObject action) {
+            if (WidgetSandboxSession.disabledByConfig()) {
+                return;
+            }
             Entry entry = entryOf(message);
             String kind = action.optString("kind");
             if ("openLink".equals(kind) || "openTelegramLink".equals(kind)) {
@@ -1379,6 +1394,9 @@ public final class WidgetMedia {
 
         @Override
         public void onCopyText(WidgetSandboxMessage message, String text) {
+            if (WidgetSandboxSession.disabledByConfig()) {
+                return;
+            }
             copyText(text);
         }
 

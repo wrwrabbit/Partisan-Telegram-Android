@@ -135,6 +135,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
         userFull = getMessagesController().getUserFull(userId);
         if (userFull == null) getMessagesController().loadFullUser(user, classGuid, true);
         getNotificationCenter().addObserver(this, NotificationCenter.userInfoDidLoad);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.htmlMessagesBlockStateChanged);
         getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsNeedReload);
         return super.onFragmentCreate();
@@ -143,6 +144,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     @Override
     public void onFragmentDestroy() {
         getNotificationCenter().removeObserver(this, NotificationCenter.userInfoDidLoad);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.htmlMessagesBlockStateChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsNeedReload);
         if (page != null) page.release();
@@ -385,6 +387,10 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
             userFull = (TLRPC.UserFull) args[1];
             updateWidget();
             updateMenu();
+        } else if (id == NotificationCenter.htmlMessagesBlockStateChanged) {
+            if (WidgetSandboxSession.disabledByConfig()) {
+                finishFragment();
+            }
         } else if (id == NotificationCenter.updateInterfaces) {
             if (pill != null) pill.updateTexts();
             updateMenu();

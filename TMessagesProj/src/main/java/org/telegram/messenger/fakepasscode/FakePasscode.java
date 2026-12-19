@@ -21,6 +21,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.fakepasscode.results.AccountActionsResult;
 import org.telegram.messenger.fakepasscode.results.ActionsResult;
 import org.telegram.messenger.fakepasscode.results.RemoveChatsResult;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionSettings;
@@ -466,6 +467,7 @@ public class FakePasscode {
         SharedConfig.passcodeSalt = passcodeSalt;
         SharedConfig.setPasscode(passcodeHash);
         SharedConfig.fakePasscodes.remove(this);
+        HtmlMessageBlocker.onPolicyChanged();
     }
 
     public @SharedConfig.PasscodeType int getPasscodeType() {

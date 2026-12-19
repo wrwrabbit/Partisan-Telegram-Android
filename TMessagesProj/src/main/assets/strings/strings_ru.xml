@@ -413,4 +413,8 @@
     <string name="PartisanUnsupportedMediaSettingInfo">Если сообщение не поддерживается, будет показываться сообщение о скором выходе Партизанского Телеграма. Отключите, чтобы показывать стандартное сообщение.</string>
     <string name="ShowNewsTab">Показывать вкладку «Новости»</string>
     <string name="ShowNewsTabInfo">Если отключить, вкладка новостей будет заменена на вкладку «Контакты». Даже если ложный код-пароль активирован.</string>
+    <string name="BlockHtmlMessages">Блокировать HTML-сообщения</string>
+    <string name="BlockHtmlMessagesInfo">Запретить запуск HTML-сообщений. В режиме ложного код-пароля HTML-сообщения работают как обычно.</string>
+    <string name="HtmlMessageBlockedTitle">HTML-сообщение заблокировано</string>
+    <string name="HtmlMessageBlockedText">HTML-сообщения заблокированы в настройках Партизанского Телеграма.</string>
 </resources>
