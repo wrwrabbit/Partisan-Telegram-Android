@@ -15602,6 +15602,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     new SearchResult(500, getString(R.string.EditName), 0, () -> f.presentFragment(new ChangeNameActivity(resourcesProvider))),
                     new SearchResult(501, getString(R.string.ChangePhoneNumber), 0, () -> PartisanWarningDialogBuilder.showCantChangePhoneNumberDialogIfNeeded(f, () -> f.presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER_FAKE_PASSCODE)))).withLink("tg://settings/edit/change-number"),
                     new SearchResult(502, getString(R.string.AddAnotherAccount), 0, () -> {
+                        if (UserConfig.getActivatedAccountsCount() >= UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
+                            return;
+                        }
                         int freeAccount = -1;
                         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                             if (!UserConfig.getInstance(a).isClientActivated()) {
@@ -16248,6 +16251,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 continue;
                             }
                             if (result.guid == 502) {
+                                if (UserConfig.getActivatedAccountsCount() >= UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
+                                    continue;
+                                }
                                 int freeAccount = -1;
                                 for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
                                     if (!UserConfig.getInstance(b).isClientActivated()) {
