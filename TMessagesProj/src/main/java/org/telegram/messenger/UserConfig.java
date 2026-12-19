@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
+import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.messenger.partisan.SecurityIssue;
 import org.telegram.messenger.partisan.serialization.PartisanDefaultTyping;
 import org.telegram.messenger.partisan.Utils;
@@ -117,7 +118,6 @@ public class UserConfig extends BaseController {
 
     public Map<String, ChatInfoOverride> chatInfoOverrides = new HashMap<>();
 
-    public String defaultChannels = "cpartisans_security";
     public Set<String> savedChannels = new HashSet<>();
     public List<String> pinnedSavedChannels = new ArrayList<>();
 
@@ -310,9 +310,9 @@ public class UserConfig extends BaseController {
                     editor.putBoolean("disableFileProtectionAfterRestart", disableFileProtectionAfterRestart);
                     editor.putBoolean("disableFileProtectionAfterRestartByFakePasscode", disableFileProtectionAfterRestartByFakePasscode);
                     editor.putBoolean("voiceChangeEnabledForAccount", voiceChangeEnabledForAccount);
-                    String savedChannelsStr = savedChannels.stream().reduce("", (acc, s) -> acc.isEmpty() ? s : acc + "," + s);
+                    String savedChannelsStr = savedChannels.stream().filter(s -> !TextUtils.isEmpty(s)).reduce("", (acc, s) -> acc.isEmpty() ? s : acc + "," + s);
                     editor.putString("savedChannels", savedChannelsStr);
-                    String pinnedSavedChannelsStr = pinnedSavedChannels.stream().reduce("", (acc, s) -> acc.isEmpty() ? s : acc + "," + s);
+                    String pinnedSavedChannelsStr = pinnedSavedChannels.stream().filter(s -> !TextUtils.isEmpty(s)).reduce("", (acc, s) -> acc.isEmpty() ? s : acc + "," + s);
                     editor.putString("pinnedSavedChannels", pinnedSavedChannelsStr);
                     editor.putBoolean("registeredForPush", registeredForPush);
                     editor.putInt("lastSendMessageId", lastSendMessageId);
@@ -490,10 +490,10 @@ public class UserConfig extends BaseController {
                 preferences.edit().remove("2dialogsLoadOffsetId").apply();
             }
             voiceChangeEnabledForAccount = preferences.getBoolean("voiceChangeEnabledForAccount", voiceChangeEnabledForAccount);
-            String savedChannelsStr = preferences.getString("savedChannels", defaultChannels);
+            String savedChannelsStr = preferences.getString("savedChannels", SavedChannelsController.DEFAULT_SAVED_CHANNELS);
             savedChannels = new HashSet<>(Arrays.asList(savedChannelsStr.split(",")));
             savedChannels.remove("");
-            String pinnedSavedChannelsStr = preferences.getString("pinnedSavedChannels", defaultChannels);
+            String pinnedSavedChannelsStr = preferences.getString("pinnedSavedChannels", SavedChannelsController.DEFAULT_SAVED_CHANNELS);
             pinnedSavedChannels = new ArrayList<>(Arrays.asList(pinnedSavedChannelsStr.split(",")));
             pinnedSavedChannels.remove("");
             registeredForPush = preferences.getBoolean("registeredForPush", false);
@@ -670,8 +670,7 @@ public class UserConfig extends BaseController {
         currentUser = null;
         clientUserId = 0;
         chatInfoOverrides.clear();
-        savedChannels = new HashSet<>(Arrays.asList(defaultChannels.split(",")));
-        pinnedSavedChannels = new ArrayList<>(Arrays.asList(defaultChannels.split(",")));
+        SavedChannelsController.getInstance(currentAccount).resetAndClearCache();
         currentSecurityIssues = new HashSet<>();
         ignoredSecurityIssues = new HashSet<>();
         showSecuritySuggestions = false;
@@ -825,37 +824,6 @@ public class UserConfig extends BaseController {
             }
         }
         return ids;
-    }
-
-    public boolean saveChannel(TLRPC.Chat chat) {
-        if (chat == null) {
-            return false;
-        }
-        String username = chat.username != null
-                ? chat.username
-                : chat.usernames.stream().filter(u -> u.active).map(u -> u.username).findAny().orElse(null);
-        if (username != null) {
-            savedChannels.add(username);
-            return true;
-        }
-        return false;
-    }
-
-    public boolean isChannelSavingAllowed(TLRPC.Chat chat) {
-        return !FakePasscodeUtils.isFakePasscodeActivated() && chat != null && SharedConfig.showSavedChannels &&
-                !isChannelSaved(chat) && (chat.username != null || chat.usernames != null && !chat.usernames.isEmpty());
-    }
-
-    public boolean isChannelSaved(TLRPC.Chat chat) {
-        if (chat == null) {
-            return false;
-        } else if (chat.username != null) {
-            return getUserConfig().savedChannels.contains(chat.username);
-        } else if (chat.usernames != null) {
-            return chat.usernames.stream().anyMatch(name -> getUserConfig().savedChannels.contains(name.username));
-        } else {
-            return false;
-        }
     }
 
     public Set<SecurityIssue> getIgnoredSecurityIssues() {

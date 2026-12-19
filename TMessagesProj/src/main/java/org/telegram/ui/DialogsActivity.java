@@ -9772,7 +9772,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean saved = false;
             for (int a = 0, N = selectedDialogs.size(); a < N; a++) {
                 long did = selectedDialogs.get(a);
-                saved |= getUserConfig().saveChannel(getMessagesController().getChat(-did));
+                saved |= org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).saveChannel(getMessagesController().getChat(-did));
             }
             if (saved) {
                 getUserConfig().saveConfig(true);
@@ -10287,7 +10287,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     canDeleteCount++;
                 }
-                if (getUserConfig().isChannelSavingAllowed(chat)) {
+                if (org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).isChannelSavingAllowed(chat)) {
                     canSaveCount++;
                 }
             } else {
@@ -10312,7 +10312,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     canPinCount++;
                 }
                 canClearHistoryCount++;
-                if (getUserConfig().isChannelSavingAllowed(chat)) {
+                if (org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).isChannelSavingAllowed(chat)) {
                     canSaveCount++;
                 }
                 if (dialog.id != UserObject.VERIFY) {

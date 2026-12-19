@@ -906,7 +906,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (savedChannelsTabShown) {
                 Bundle args = new Bundle();
                 args.putBoolean("hasMainTabs", true);
-                return new SavedChannelsActivity(args);
+                SavedChannelsActivity savedChannelsActivity = new SavedChannelsActivity(args);
+                savedChannelsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
+                return savedChannelsActivity;
             }
             if (newsTabShown) {
                 return new NewsActivity();
