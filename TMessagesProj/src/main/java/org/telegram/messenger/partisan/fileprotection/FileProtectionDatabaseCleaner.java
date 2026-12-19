@@ -79,6 +79,7 @@ public class FileProtectionDatabaseCleaner {
             clearTable(new TableInfo("bot_keyboard_topics"));
             clearTable(new TableInfo("users_data") {{ keepRecentSearch = true; keepUsersWithSecretChats = true; }});
             clearTable(new TableInfo("quick_replies_messages") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("welcome_messages") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("user_phones_v7") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("tag_message_id") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("user_contacts_v7") {{ keepEncryptedGroups = false; }});
