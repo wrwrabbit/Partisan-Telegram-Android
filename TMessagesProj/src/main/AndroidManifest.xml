@@ -329,9 +329,11 @@
             android:allowEmbedded="true"
             android:documentLaunchMode="always"
             android:resizeableActivity="true"/>
+        -->
         <!-- Development: widget-sandbox's conformance set on the widget renderer, launched by adb.
              Finishes at once outside internal (DEBUG_PRIVATE_VERSION) builds. Its extras switch the engine's
              isolation off, so only a caller with DUMP may start it: adb's shell has it, no installed app can. -->
+        <!--
         <activity
             android:name="org.telegram.ui.WidgetConformanceActivity"
             android:exported="true"
