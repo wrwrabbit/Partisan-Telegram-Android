@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -23,7 +25,7 @@ public class DraftsLocationReconciler {
             if (databaseBacked) {
                 movePreferencesToDatabase(preferences, database);
             } else {
-                moveDatabaseToPreferences(database, preferences);
+                moveDatabaseToPreferences(account, database, preferences);
             }
         } catch (Exception e) {
             PartisanLog.e("", e);
@@ -59,18 +61,27 @@ public class DraftsLocationReconciler {
         preferences.edit().clear().commit();
     }
 
-    private static void moveDatabaseToPreferences(SQLiteDatabase database, SharedPreferences preferences) throws Exception {
+    private static void moveDatabaseToPreferences(int account, SQLiteDatabase database, SharedPreferences preferences) throws Exception {
         SQLiteCursor cursor = database.queryFinalized("SELECT key, data FROM drafts");
         SharedPreferences.Editor editor = null;
+        boolean hasDbRows = false;
         while (cursor.next()) {
+            hasDbRows = true;
+            String key = cursor.stringValue(0);
+            if (preferences.contains(key)) {
+                continue;
+            }
             if (editor == null) {
                 editor = preferences.edit();
             }
-            editor.putString(cursor.stringValue(0), Utilities.bytesToHex(cursor.byteArrayValue(1)));
+            editor.putString(key, Utilities.bytesToHex(cursor.byteArrayValue(1)));
         }
         cursor.dispose();
         if (editor != null) {
             editor.commit();
+            database.executeFast("DELETE FROM drafts").stepThis().dispose();
+            AndroidUtilities.runOnUIThread(() -> MediaDataController.reloadDraftsIfCreated(account));
+        } else if (hasDbRows) {
             database.executeFast("DELETE FROM drafts").stepThis().dispose();
         }
     }

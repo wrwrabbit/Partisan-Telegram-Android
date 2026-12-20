@@ -171,6 +171,13 @@ public class MediaDataController extends BaseController {
         loadInitialData();
     }
 
+    public static void reloadDraftsIfCreated(int num) {
+        MediaDataController localInstance = Instance[num];
+        if (localInstance != null) {
+            localInstance.draftsStorage.getAllAsync(localInstance::applyLoadedDrafts);
+        }
+    }
+
     private void applyLoadedDrafts(Map<String, ?> values) {
         final ArrayList<TLRPC.Message> replyMessageOwners = new ArrayList<>();
         for (Map.Entry<String, ?> entry : values.entrySet()) {
