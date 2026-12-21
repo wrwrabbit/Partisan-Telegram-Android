@@ -113,109 +113,116 @@ public class Utils {
 
     public static void clearCache(Context context, Runnable callback) {
         Utilities.globalQueue.postRunnable(() -> {
-            AndroidUtilities.runOnUIThread(() -> clearWebBrowserCache(context));
-            if (BrowserHistory.historyLoaded) {
-                BrowserHistory.clearHistory();
-            }
-
-            for (int a = 0; a < 8; a++) {
-                int type = -1;
-                int documentsMusicType = 0;
-                if (a == 0) {
-                    type = FileLoader.MEDIA_DIR_IMAGE;
-                } else if (a == 1) {
-                    type = FileLoader.MEDIA_DIR_VIDEO;
-                } else if (a == 2) {
-                    type = FileLoader.MEDIA_DIR_DOCUMENT;
-                    documentsMusicType = 1;
-                } else if (a == 3) {
-                    type = FileLoader.MEDIA_DIR_DOCUMENT;
-                    documentsMusicType = 2;
-                } else if (a == 4) {
-                    type = FileLoader.MEDIA_DIR_AUDIO;
-                } else if (a == 5) {
-                    type = FileLoader.MEDIA_DIR_STORIES;
-                } else if (a == 6) {
-                    type = 100;
-                } else if (a == 7) {
-                    type = FileLoader.MEDIA_DIR_CACHE;
-                }
-                if (type == -1) {
-                    continue;
-                }
-                File file;
-                if (type == 100) {
-                    file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache");
-                } else {
-                    file = FileLoader.checkDirectory(type);
-                }
-                if (file != null) {
-                    CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+            try {
+                AndroidUtilities.runOnUIThread(() -> clearWebBrowserCache(context));
+                if (BrowserHistory.historyLoaded) {
+                    BrowserHistory.clearHistory();
                 }
 
-                if (type == 100) {
-                    File drafts = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "drafts");
-                    CacheControlActivity.cleanDirJava(drafts.getAbsolutePath(), documentsMusicType, null, x -> {});
-                }
-
-                if (type == FileLoader.MEDIA_DIR_IMAGE || type == FileLoader.MEDIA_DIR_VIDEO) {
-                    int publicDirectoryType;
-                    if (type == FileLoader.MEDIA_DIR_IMAGE) {
-                        publicDirectoryType = FileLoader.MEDIA_DIR_IMAGE_PUBLIC;
+                for (int a = 0; a < 8; a++) {
+                    int type = -1;
+                    int documentsMusicType = 0;
+                    if (a == 0) {
+                        type = FileLoader.MEDIA_DIR_IMAGE;
+                    } else if (a == 1) {
+                        type = FileLoader.MEDIA_DIR_VIDEO;
+                    } else if (a == 2) {
+                        type = FileLoader.MEDIA_DIR_DOCUMENT;
+                        documentsMusicType = 1;
+                    } else if (a == 3) {
+                        type = FileLoader.MEDIA_DIR_DOCUMENT;
+                        documentsMusicType = 2;
+                    } else if (a == 4) {
+                        type = FileLoader.MEDIA_DIR_AUDIO;
+                    } else if (a == 5) {
+                        type = FileLoader.MEDIA_DIR_STORIES;
+                    } else if (a == 6) {
+                        type = 100;
+                    } else if (a == 7) {
+                        type = FileLoader.MEDIA_DIR_CACHE;
+                    }
+                    if (type == -1) {
+                        continue;
+                    }
+                    File file;
+                    if (type == 100) {
+                        file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache");
                     } else {
-                        publicDirectoryType = FileLoader.MEDIA_DIR_VIDEO_PUBLIC;
+                        file = FileLoader.checkDirectory(type);
                     }
-                    file = FileLoader.checkDirectory(publicDirectoryType);
-
                     if (file != null) {
                         CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
                     }
-                }
-                if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
-                    file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES);
-                    if (file != null) {
-                        CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+
+                    if (type == 100) {
+                        File drafts = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "drafts");
+                        CacheControlActivity.cleanDirJava(drafts.getAbsolutePath(), documentsMusicType, null, x -> {});
                     }
-                }
 
-                file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "sharing");
-                CacheControlActivity.cleanDirJava(file.getAbsolutePath(), 0, null, x -> {});
+                    if (type == FileLoader.MEDIA_DIR_IMAGE || type == FileLoader.MEDIA_DIR_VIDEO) {
+                        int publicDirectoryType;
+                        if (type == FileLoader.MEDIA_DIR_IMAGE) {
+                            publicDirectoryType = FileLoader.MEDIA_DIR_IMAGE_PUBLIC;
+                        } else {
+                            publicDirectoryType = FileLoader.MEDIA_DIR_VIDEO_PUBLIC;
+                        }
+                        file = FileLoader.checkDirectory(publicDirectoryType);
 
-                File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                File logs = new File(downloads, "logs");
-                if (logs.exists()) {
-                    try {
-                        CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
-                        logs.delete();
-                    } catch (Exception ignore) {
+                        if (file != null) {
+                            CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+                        }
                     }
-                }
+                    if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
+                        file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES);
+                        if (file != null) {
+                            CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+                        }
+                    }
 
-                if (TesterSettings.clearLogsWithCache.get().orElse(false)) {
-                    logs = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "logs");
+                    file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "sharing");
+                    CacheControlActivity.cleanDirJava(file.getAbsolutePath(), 0, null, x -> {});
+
+                    File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    File logs = new File(downloads, "logs");
                     if (logs.exists()) {
-                        CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
-                        logs.delete();
+                        try {
+                            CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
+                            logs.delete();
+                        } catch (Exception ignore) {
+                        }
                     }
-                }
-            }
 
-            AndroidUtilities.runOnUIThread(() -> {
-                for (int i = UserConfig.MAX_ACCOUNT_COUNT - 1; i >= 0; i--) {
-                    if (UserConfig.getInstance(i).isClientActivated()) {
-                        DownloadController controller = DownloadController.getInstance(i);
-                        controller.deleteRecentFiles(new ArrayList<>(controller.recentDownloadingFiles));
-                        controller.deleteRecentFiles(new ArrayList<>(controller.downloadingFiles));
+                    if (TesterSettings.clearLogsWithCache.get().orElse(false)) {
+                        logs = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "logs");
+                        if (logs.exists()) {
+                            CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
+                            logs.delete();
+                        }
                     }
                 }
-                if (callback != null) {
+            } catch (Exception e) {
+                PartisanLog.e("Utils.clearCache failed", e);
+            } finally {
+                AndroidUtilities.runOnUIThread(() -> {
                     try {
-                        callback.run();
-                    } catch (Exception ignored) {
+                        for (int i = UserConfig.MAX_ACCOUNT_COUNT - 1; i >= 0; i--) {
+                            if (UserConfig.getInstance(i).isClientActivated()) {
+                                DownloadController controller = DownloadController.getInstance(i);
+                                controller.deleteRecentFiles(new ArrayList<>(controller.recentDownloadingFiles));
+                                controller.deleteRecentFiles(new ArrayList<>(controller.downloadingFiles));
+                            }
+                        }
+                    } finally {
+                        if (callback != null) {
+                            try {
+                                callback.run();
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.cacheClearedByPtg);
                     }
-                }
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.cacheClearedByPtg);
-            });
+                });
+            }
         });
     }
 
@@ -473,14 +480,29 @@ public class Utils {
     }
 
     public static void clearDrafts(Integer acc) {
+        clearDrafts(acc, null);
+    }
+
+    public static void clearDrafts(Integer acc, Runnable callback) {
         TLRPC.TL_messages_clearAllDrafts req = new TLRPC.TL_messages_clearAllDrafts();
+        List<Integer> accounts = new ArrayList<>();
         for (int i = UserConfig.MAX_ACCOUNT_COUNT - 1; i >= 0; i--) {
             if (UserConfig.getInstance(i).isClientActivated() && (acc == null || acc == i)) {
-                final int accountNum = i;
-                ConnectionsManager.getInstance(accountNum).sendRequest(req, null);
-                runOnUIThreadAsSoonAsPossible(() -> MediaDataController.getInstance(accountNum).clearAllDrafts(true));
+                accounts.add(i);
+                ConnectionsManager.getInstance(i).sendRequest(req, null);
             }
         }
+        runOnUIThreadAsSoonAsPossible(() -> {
+            try {
+                for (int accountNum : accounts) {
+                    MediaDataController.getInstance(accountNum).clearAllDrafts(true);
+                }
+            } finally {
+                if (callback != null) {
+                    callback.run();
+                }
+            }
+        });
     }
 
     public static boolean loadAllDialogs(int accountNum) {
@@ -509,12 +531,20 @@ public class Utils {
                 .collect(Collectors.toList());
     }
 
-    public static void clearDownloads() {
+    public static void clearDownloads(Runnable callback) {
         Utilities.globalQueue.postRunnable(() -> {
-            deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram"));
-            deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Telegram"));
-            deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Telegram"));
-            deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Telegram"));
+            try {
+                deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram"));
+                deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Telegram"));
+                deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Telegram"));
+                deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Telegram"));
+            } catch (Exception e) {
+                PartisanLog.e("Utils.clearDownloads failed", e);
+            } finally {
+                if (callback != null) {
+                    callback.run();
+                }
+            }
         });
     }
 
@@ -625,30 +655,51 @@ public class Utils {
         }
     }
 
-    public static void deleteAccountFiles(int accountNum) {
-        // tgnet.dat is about to go, so its key is useless. Leaving it behind would make the next
-        // login unable to persist a session if the blob has become unreadable.
-        FileProtectionTgnetEncryption.deleteKeyAndStateUnlessLoginStarted(accountNum);
-        TgnetKeyMigrationReceiver.clearMigrationTakeoverMarker(accountNum);
-        if (accountNum == 0) {
-            deleteZeroAccountFiles();
-            return;
+    public static boolean deleteAccountFiles(int accountNum) {
+        boolean allDeleted = accountNum == 0
+                ? deleteZeroAccountFiles()
+                : deleteNonZeroAccountFiles(accountNum);
+        if (!hasRemainingTgnetConfigFiles(accountNum)) {
+            // tgnet.dat is gone, so its key is useless. Leaving it behind would make the next
+            // login unable to persist a session if the blob has become unreadable.
+            FileProtectionTgnetEncryption.deleteKeyAndStateUnlessLoginStarted(accountNum);
+            TgnetKeyMigrationReceiver.clearMigrationTakeoverMarker(accountNum);
         }
-        File filesDir = ApplicationLoader.getFilesDirFixed();
-        filesDir = new File(filesDir, "account" + accountNum + "/");
+        return allDeleted;
+    }
+
+    private static boolean deleteNonZeroAccountFiles(int accountNum) {
+        File filesDir = new File(ApplicationLoader.getFilesDirFixed(), "account" + accountNum + "/");
         if (!filesDir.exists()) {
-            return;
+            return true;
         }
         File[] files = filesDir.listFiles();
         if (files == null) {
-            return;
+            return false;
         }
+        boolean allDeleted = true;
         for (File file : files) {
-            file.delete();
+            if (file.isDirectory()) {
+                deleteDirectory(file);
+            } else {
+                file.delete();
+            }
+            if (file.exists()) {
+                allDeleted = false;
+            }
         }
+        return allDeleted;
     }
 
-    private static void deleteZeroAccountFiles() {
+    private static boolean hasRemainingTgnetConfigFiles(int accountNum) {
+        File configDir = ApplicationLoader.getFilesDirFixed();
+        if (accountNum != 0) {
+            configDir = new File(configDir, "account" + accountNum);
+        }
+        return new File(configDir, "tgnet.dat").exists() || new File(configDir, "tgnet.dat.bak").exists();
+    }
+
+    private static boolean deleteZeroAccountFiles() {
         File filesDir = ApplicationLoader.getFilesDirFixed();
         String[] fileNamesToDelete = new String[] {
                 "cache4.db",
@@ -677,12 +728,14 @@ public class Utils {
                 "tgnet_engine.dat",
                 "tgnet_engine.dat.bak"
         };
+        boolean allDeleted = true;
         for (String filename : fileNamesToDelete) {
             File file = new File(filesDir, filename);
-            if (file.exists()) {
-                file.delete();
+            if (file.exists() && !file.delete() && file.exists()) {
+                allDeleted = false;
             }
         }
+        return allDeleted;
     }
 
     public static List<Integer> getActivatedAccountsSortedByLoginTime() {

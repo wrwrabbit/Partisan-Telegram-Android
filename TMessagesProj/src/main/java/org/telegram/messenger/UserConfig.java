@@ -23,7 +23,7 @@ import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.messenger.partisan.SecurityIssue;
 import org.telegram.messenger.partisan.serialization.PartisanDefaultTyping;
-import org.telegram.messenger.partisan.Utils;
+import org.telegram.messenger.partisan.deferredactions.DeleteAccountFilesDeferredAction;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionSettings;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
@@ -658,12 +658,11 @@ public class UserConfig extends BaseController {
     }
 
     public void clearConfig() {
-        getPreferences().edit().clear().apply();
-
         if (currentUser != null) {
-            // Delete account files after logging out to prevent data extraction using them
-            Utilities.globalQueue.postRunnable(() -> Utils.deleteAccountFiles(currentAccount), 3000);
+            // Persist before clearing prefs so a crash before deletion still cleans account files on restart
+            DeleteAccountFilesDeferredAction.scheduleAfterLogout(currentAccount, currentUser.id);
         }
+        getPreferences().edit().clear().apply();
 
         sharingMyLocationUntil = 0;
         lastMyLocationShareTime = 0;

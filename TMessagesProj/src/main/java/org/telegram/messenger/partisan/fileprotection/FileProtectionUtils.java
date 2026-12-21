@@ -4,13 +4,24 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 
 public class FileProtectionUtils {
-    public static boolean encryptionEnabledByConfig(int account) {
-        return FileProtectionSettings.encryptDatabase.get().orElse(true) && fileProtectionEnabledForAccount(account)
-                && isSlotInUse(account);
+    public static boolean shouldEncryptDatabase(int account) {
+        return isDatabaseEncryptionEnabledInSettings(account) && isSlotInUse(account);
+    }
+
+    static boolean isDatabaseEncryptionEnabledInSettings(int account) {
+        return FileProtectionSettings.encryptDatabase.get().orElse(true) && fileProtectionEnabledForAccount(account);
+    }
+
+    static boolean shouldDecryptExistingDatabase(int account) {
+        return isSlotInUse(account) && !isDatabaseEncryptionEnabledInSettings(account);
+    }
+
+    static boolean shouldKeepExistingTgnetEncrypted(int account) {
+        return !isSlotInUse(account) || isAuthTokenEncryptionEnabledInSettings(account);
     }
 
     public static boolean shouldKeepChatPrefsInMemoryOnly(int account) {
-        if (encryptionEnabledByConfig(account)) {
+        if (shouldEncryptDatabase(account)) {
             return true;
         }
         if (!FileProtectionSettings.storeDataInMemoryOnly.get().orElse(true)
@@ -24,11 +35,11 @@ public class FileProtectionUtils {
         return fileProtectionEnabledForAccount(account);
     }
 
-    public static boolean authTokenEncryptionEnabledByConfig(int account) {
-        return authTokenEncryptionEnabledForSlot(account) && isSlotInUse(account);
+    public static boolean shouldEncryptAuthToken(int account) {
+        return isAuthTokenEncryptionEnabledInSettings(account) && isSlotInUse(account);
     }
 
-    static boolean authTokenEncryptionEnabledForSlot(int account) {
+    static boolean isAuthTokenEncryptionEnabledInSettings(int account) {
         return FileProtectionSettings.encryptAuthToken.get().orElse(true) && fileProtectionEnabledForAccount(account);
     }
 

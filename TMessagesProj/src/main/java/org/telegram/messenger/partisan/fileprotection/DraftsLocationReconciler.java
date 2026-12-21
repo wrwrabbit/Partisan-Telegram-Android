@@ -18,7 +18,11 @@ public class DraftsLocationReconciler {
     private static final Map<Integer, Boolean> databaseBackedAccounts = new ConcurrentHashMap<>();
 
     public static void reconcileDraftsLocation(int account, SQLiteDatabase database) {
-        boolean databaseBacked = FileProtectionUtils.encryptionEnabledByConfig(account);
+        if (!FileProtectionUtils.isSlotInUse(account)) {
+            databaseBackedAccounts.remove(account);
+            return;
+        }
+        boolean databaseBacked = FileProtectionUtils.shouldEncryptDatabase(account);
         databaseBackedAccounts.put(account, databaseBacked);
         try {
             SharedPreferences preferences = DraftsStorage.getPreferences(account);
@@ -34,7 +38,7 @@ public class DraftsLocationReconciler {
 
     static boolean isDatabaseBacked(int account) {
         Boolean databaseBacked = databaseBackedAccounts.get(account);
-        return databaseBacked != null ? databaseBacked : FileProtectionUtils.encryptionEnabledByConfig(account);
+        return databaseBacked != null ? databaseBacked : FileProtectionUtils.shouldEncryptDatabase(account);
     }
 
     private static void movePreferencesToDatabase(SharedPreferences preferences, SQLiteDatabase database) throws Exception {
