@@ -21,6 +21,8 @@ public class CheckLogOutActionRunnable implements Runnable {
         this.fakePasscode = fakePasscode;
         long userId = UserConfig.getInstance(action.accountNum).getClientUserId();
         this.deferredAction = new LogOutDeferredAction(action.accountNum, userId, fakePasscode.replaceOriginalPasscode);
+        fakePasscode.actionsResult.hasLogoutActionExecuted = true;
+        fakePasscode.actionsResult.pendingLogoutActions.add(action);
         DeferredActions.add(deferredAction);
     }
 
@@ -32,6 +34,7 @@ public class CheckLogOutActionRunnable implements Runnable {
                     action.execute(fakePasscode);
                     fakePasscode.checkClearAfterActivation();
                 } finally {
+                    fakePasscode.actionsResult.pendingLogoutActions.remove(action);
                     DeferredActions.remove(deferredAction);
                 }
             });

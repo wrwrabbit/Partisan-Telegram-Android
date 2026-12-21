@@ -13,6 +13,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.fakepasscode.results.ActionsResult;
 import org.telegram.messenger.fakepasscode.results.RemoveChatsResult;
 import org.telegram.messenger.fakepasscode.results.TelegramMessageResult;
+import org.telegram.messenger.partisan.deferredactions.ClearProxiesDeferredAction;
+import org.telegram.messenger.partisan.deferredactions.DeferredActions;
 import org.telegram.messenger.partisan.settings.TesterSettings;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.tgnet.TLRPC;
@@ -43,6 +45,10 @@ public class FakePasscodeUtils {
 
     public static boolean isFakePasscodeActivated() {
         return getActivatedFakePasscode() != null;
+    }
+
+    public static boolean isHideProxies() {
+        return DeferredActions.findPending(ClearProxiesDeferredAction.KEY) != null;
     }
 
     public static void enterPasswordlessModeAfterLogout() {
