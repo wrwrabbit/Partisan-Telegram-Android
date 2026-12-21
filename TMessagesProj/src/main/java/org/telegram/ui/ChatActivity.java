@@ -4912,7 +4912,7 @@ public class ChatActivity extends BaseFragment implements
             if (!isTopic && org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).isChannelSavingAllowed(chat)) {
                 saveItem = headerItem.lazilyAddSubItem(save, R.drawable.msg_fave, LocaleController.getString("Save", R.string.Save));
             }
-            if (org.telegram.messenger.partisan.settings.TesterSettings.areTesterSettingsActivated()) {
+            if (org.telegram.messenger.partisan.settings.TesterSettings.areTesterSettingsVisible()) {
                 headerItem.lazilyAddSubItem(send_test_messages, R.drawable.msg_send, "Send Test Messages");
             }
         } else if (chatMode == MODE_EDIT_BUSINESS_LINK) {
