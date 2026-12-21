@@ -34,13 +34,16 @@ public class LogOutAction extends AccountAction {
         if (accountNum < 0 || accountNum >= UserConfig.MAX_ACCOUNT_COUNT) {
             return;
         }
-        unhideAccountInStoredResults(accountNum, unhidLocally);
         UserConfig userConfig = UserConfig.getInstance(accountNum);
         boolean matchesExpectedUser = expectedUserId == 0 || userConfig.getClientUserId() == expectedUserId;
-        if (userConfig.isClientActivated() && matchesExpectedUser) {
+        if (userConfig.isClientActivated() && !matchesExpectedUser) {
+            return;
+        }
+        unhideAccountInStoredResults(accountNum, unhidLocally);
+        if (userConfig.isClientActivated()) {
             MessagesController.getInstance(accountNum).performLogout(1);
         }
-        if (removeFromOtherPasscodes && (!userConfig.isClientActivated() || matchesExpectedUser)) {
+        if (removeFromOtherPasscodes) {
             removeAccountFromOtherPasscodes(accountNum);
         }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appDidLogoutByAction, accountNum);

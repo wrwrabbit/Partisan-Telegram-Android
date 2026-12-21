@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 
 import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.AndroidUtilities;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DraftsStorage implements AccountControllersProvider {
 
@@ -86,7 +88,7 @@ public class DraftsStorage implements AccountControllersProvider {
         Editor putString(String key, String hexValue);
         Editor remove(String key);
         Editor clear();
-        void commit();
+        boolean commit();
         void apply();
     }
 
@@ -116,8 +118,8 @@ public class DraftsStorage implements AccountControllersProvider {
         }
 
         @Override
-        public void commit() {
-            editor.commit();
+        public boolean commit() {
+            return editor.commit();
         }
 
         @Override
@@ -127,8 +129,13 @@ public class DraftsStorage implements AccountControllersProvider {
     }
 
     private static class DatabaseEditor implements Editor, AccountControllersProvider {
+        @FunctionalInterface
+        private interface DatabaseOperation {
+            void run() throws Exception;
+        }
+
         private final int account;
-        private final ArrayList<Runnable> operations = new ArrayList<>();
+        private final ArrayList<DatabaseOperation> operations = new ArrayList<>();
         private boolean clearAll;
 
         private DatabaseEditor(int account) {
@@ -160,19 +167,22 @@ public class DraftsStorage implements AccountControllersProvider {
 
         // Blocks until the write completes, matching SharedPreferences.Editor.commit() semantics
         @Override
-        public void commit() {
+        public boolean commit() {
             if (Thread.currentThread() == getMessagesStorage().getStorageQueue()) {
-                performOperations();
+                return performOperations();
             } else {
+                AtomicBoolean succeeded = new AtomicBoolean(false);
                 CountDownLatch countDownLatch = new CountDownLatch(1);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
-                    performOperations();
+                    succeeded.set(performOperations());
                     countDownLatch.countDown();
                 });
                 try {
                     countDownLatch.await();
+                    return succeeded.get();
                 } catch (InterruptedException e) {
                     FileLog.e(e);
+                    return false;
                 }
             }
         }
@@ -182,43 +192,41 @@ public class DraftsStorage implements AccountControllersProvider {
             getMessagesStorage().getStorageQueue().postRunnable(this::performOperations);
         }
 
-        private void performOperations() {
+        private boolean performOperations() {
             try {
-                if (clearAll) {
-                    getMessagesStorage().getDatabase().executeFast("DELETE FROM drafts").stepThis().dispose();
+                SQLiteDatabase database = getMessagesStorage().getDatabase();
+                if (database == null) {
+                    return false;
                 }
-                for (Runnable operation : operations) {
+                if (clearAll) {
+                    database.executeFast("DELETE FROM drafts").stepThis().dispose();
+                }
+                for (DatabaseOperation operation : operations) {
                     operation.run();
                 }
+                return true;
             } catch (Exception e) {
                 FileLog.e(e);
+                return false;
             }
         }
 
-        private void replaceRow(String key, String hexValue) {
-            try {
-                byte[] data = Utilities.hexToBytes(hexValue);
-                NativeByteBuffer buffer = new NativeByteBuffer(data.length);
-                buffer.writeBytes(data);
-                SQLitePreparedStatement statement = getMessagesStorage().getDatabase().executeFast("REPLACE INTO drafts(key, data) VALUES(?, ?)");
-                statement.bindString(1, key);
-                statement.bindByteBuffer(2, buffer);
-                statement.step();
-                statement.dispose();
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
+        private void replaceRow(String key, String hexValue) throws Exception {
+            byte[] data = Utilities.hexToBytes(hexValue);
+            NativeByteBuffer buffer = new NativeByteBuffer(data.length);
+            buffer.writeBytes(data);
+            SQLitePreparedStatement statement = getMessagesStorage().getDatabase().executeFast("REPLACE INTO drafts(key, data) VALUES(?, ?)");
+            statement.bindString(1, key);
+            statement.bindByteBuffer(2, buffer);
+            statement.step();
+            statement.dispose();
         }
 
-        private void removeRow(String key) {
-            try {
-                SQLitePreparedStatement statement = getMessagesStorage().getDatabase().executeFast("DELETE FROM drafts WHERE key = ?");
-                statement.bindString(1, key);
-                statement.step();
-                statement.dispose();
-            } catch (SQLiteException e) {
-                FileLog.e(e);
-            }
+        private void removeRow(String key) throws SQLiteException {
+            SQLitePreparedStatement statement = getMessagesStorage().getDatabase().executeFast("DELETE FROM drafts WHERE key = ?");
+            statement.bindString(1, key);
+            statement.step();
+            statement.dispose();
         }
     }
 }

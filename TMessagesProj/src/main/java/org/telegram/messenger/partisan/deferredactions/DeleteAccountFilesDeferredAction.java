@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.util.Base64;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.partisan.PartisanLog;
@@ -193,13 +194,35 @@ public class DeleteAccountFilesDeferredAction extends DeferredAction {
     }
 
     private static void clearUserConfig(int accountNum) {
+        SharedPreferences zeroPrefs = UserConfig.getInstance(0).getPreferences();
+        int previousSelectedAccount = zeroPrefs.getInt("selectedAccount", 0);
         UserConfig.getInstance(accountNum).getPreferences().edit().clear().commit();
+
+        int firstRemainingAccount = -1;
+        boolean previousSelectedStillActive = false;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).getPreferences().getString("user", null) != null) {
-                return;
+                if (firstRemainingAccount == -1) {
+                    firstRemainingAccount = a;
+                }
+                if (a == previousSelectedAccount) {
+                    previousSelectedStillActive = true;
+                }
             }
         }
-        DeferredActions.markSharedConfigClearNeeded();
+        if (firstRemainingAccount == -1) {
+            // No accounts left: defer SharedConfig.clearConfig() instead of restoring global prefs.
+            DeferredActions.markSharedConfigClearNeeded();
+            return;
+        }
+        if (accountNum == 0) {
+            // Account 0 shares "userconfing" with SharedConfig; rewrite SharedConfig keys back to disk.
+            SharedConfig.saveConfig();
+        }
+        int nextSelectedAccount = previousSelectedStillActive ? previousSelectedAccount : firstRemainingAccount;
+        if (accountNum == 0 || previousSelectedAccount != nextSelectedAccount) {
+            zeroPrefs.edit().putInt("selectedAccount", nextSelectedAccount).commit();
+        }
     }
 
     private static boolean isValidAccountNum(int accountNum) {

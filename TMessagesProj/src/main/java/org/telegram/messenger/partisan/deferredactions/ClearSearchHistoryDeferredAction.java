@@ -1,5 +1,6 @@
 package org.telegram.messenger.partisan.deferredactions;
 
+import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesStorage;
@@ -46,28 +47,26 @@ public class ClearSearchHistoryDeferredAction extends DeferredAction {
         return userConfig.isClientActivated() && (userId == 0 || userConfig.getClientUserId() == userId);
     }
 
-    private void clearSearchHistory(Runnable onComplete) {
+    private void clearSearchHistory(Runnable onSuccess) {
         MessagesStorage.getInstance(accountNum).getStorageQueue().postRunnable(() -> {
             try {
-                try {
-                    MessagesStorage.getInstance(accountNum).getDatabase().executeFast("DELETE FROM hashtag_recent_v2 WHERE 1").stepThis().dispose();
-                } catch (Exception ignored) {
+                SQLiteDatabase database = MessagesStorage.getInstance(accountNum).getDatabase();
+                if (database == null) {
+                    PartisanLog.e("ClearSearchHistoryDeferredAction: database is null for account " + accountNum);
+                    return;
                 }
-                try {
-                    MessagesStorage.getInstance(accountNum).getDatabase().executeFast("DELETE FROM search_recent WHERE 1").stepThis().dispose();
-                } catch (Exception ignored) {
-                }
+                database.executeFast("DELETE FROM hashtag_recent_v2 WHERE 1").stepThis().dispose();
+                database.executeFast("DELETE FROM search_recent WHERE 1").stepThis().dispose();
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
                         NotificationCenter.getInstance(accountNum).postNotificationName(NotificationCenter.searchCleared);
                         MediaDataController.getInstance(accountNum).clearTopPeers();
                     } finally {
-                        onComplete.run();
+                        onSuccess.run();
                     }
                 });
             } catch (Exception e) {
                 PartisanLog.e("ClearSearchHistoryDeferredAction: failed for account " + accountNum, e);
-                onComplete.run();
             }
         });
     }

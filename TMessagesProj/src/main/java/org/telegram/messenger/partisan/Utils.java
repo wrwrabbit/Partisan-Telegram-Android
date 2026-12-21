@@ -44,6 +44,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.fakepasscode.FilteredArrayList;
 import org.telegram.messenger.partisan.appmigration.TgnetKeyMigrationReceiver;
+import org.telegram.messenger.partisan.fileprotection.DraftsStorage;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionTgnetEncryption;
 import org.telegram.messenger.partisan.settings.TesterSettings;
 import org.telegram.tgnet.ConnectionsManager;
@@ -111,7 +112,7 @@ public class Utils {
         }
     }
 
-    public static void clearCache(Context context, Runnable callback) {
+    public static void clearCache(Context context, Runnable onComplete) {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 AndroidUtilities.runOnUIThread(() -> clearWebBrowserCache(context));
@@ -213,9 +214,9 @@ public class Utils {
                             }
                         }
                     } finally {
-                        if (callback != null) {
+                        if (onComplete != null) {
                             try {
-                                callback.run();
+                                onComplete.run();
                             } catch (Exception ignored) {
                             }
                         }
@@ -483,7 +484,7 @@ public class Utils {
         clearDrafts(acc, null);
     }
 
-    public static void clearDrafts(Integer acc, Runnable callback) {
+    public static void clearDrafts(Integer acc, Runnable onSuccess) {
         TLRPC.TL_messages_clearAllDrafts req = new TLRPC.TL_messages_clearAllDrafts();
         List<Integer> accounts = new ArrayList<>();
         for (int i = UserConfig.MAX_ACCOUNT_COUNT - 1; i >= 0; i--) {
@@ -493,14 +494,20 @@ public class Utils {
             }
         }
         runOnUIThreadAsSoonAsPossible(() -> {
-            try {
-                for (int accountNum : accounts) {
+            boolean allSucceeded = true;
+            for (int accountNum : accounts) {
+                try {
                     MediaDataController.getInstance(accountNum).clearAllDrafts(true);
+                    if (!new DraftsStorage(accountNum).edit().clear().commit()) {
+                        allSucceeded = false;
+                    }
+                } catch (Exception e) {
+                    PartisanLog.e("Utils.clearDrafts failed for account " + accountNum, e);
+                    allSucceeded = false;
                 }
-            } finally {
-                if (callback != null) {
-                    callback.run();
-                }
+            }
+            if (allSucceeded && onSuccess != null) {
+                onSuccess.run();
             }
         });
     }
@@ -531,7 +538,7 @@ public class Utils {
                 .collect(Collectors.toList());
     }
 
-    public static void clearDownloads(Runnable callback) {
+    public static void clearDownloads(Runnable onComplete) {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 deleteDirectory(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram"));
@@ -541,8 +548,8 @@ public class Utils {
             } catch (Exception e) {
                 PartisanLog.e("Utils.clearDownloads failed", e);
             } finally {
-                if (callback != null) {
-                    callback.run();
+                if (onComplete != null) {
+                    onComplete.run();
                 }
             }
         });
