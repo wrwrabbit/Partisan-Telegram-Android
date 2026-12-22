@@ -4922,7 +4922,17 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isDialogVisible(long dialogId, boolean scheduled) {
-        return scheduled ? visibleScheduledDialogMainThreadIds.contains(dialogId) : visibleDialogMainThreadIds.contains(dialogId);
+        ArrayList<Long> visibleIds = scheduled ? visibleScheduledDialogMainThreadIds : visibleDialogMainThreadIds;
+        if (visibleIds.contains(dialogId)) {
+            return true;
+        }
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            Integer encryptedGroupId = getEncryptedGroupIdByInnerEncryptedChatId(DialogObject.getEncryptedChatId(dialogId));
+            if (encryptedGroupId != null) {
+                return visibleIds.contains(DialogObject.makeEncryptedDialogId(encryptedGroupId));
+            }
+        }
+        return false;
     }
 
     public void setLastVisibleDialogId(final long dialogId, boolean scheduled, boolean set) {

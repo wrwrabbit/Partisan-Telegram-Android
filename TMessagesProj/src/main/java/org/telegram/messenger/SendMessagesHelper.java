@@ -6664,7 +6664,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (sendMessageParams.params != null && sendMessageParams.params.containsKey("groupId")) {
             originalMediaGroupId = Utilities.parseLong(sendMessageParams.params.get("groupId"));
         }
+        TLRPC.InputEncryptedFile preUploadedEncryptedFile = sendMessageParams.videoEditedInfo != null
+                ? sendMessageParams.videoEditedInfo.encryptedFile
+                : null;
         for (int encryptedChatId : encryptedGroup.getInnerEncryptedChatIds(true)) {
+            if (preUploadedEncryptedFile != null) {
+                sendMessageParams.videoEditedInfo.encryptedFile = preUploadedEncryptedFile;
+            }
             sendMessageParams.peer = DialogObject.makeEncryptedDialogId(encryptedChatId);
             if (originalMediaGroupId != null && originalMediaGroupId != 0) {
                 Map<Long, Long> groupIdsByEncryptedChat = encryptedGroupMediaGroupIds.computeIfAbsent(originalMediaGroupId, key -> new HashMap<>());
@@ -6673,6 +6679,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 sendMessageParams.params.put("groupId", Long.toString(newMediaGroupId));
             }
             sendMessage(sendMessageParams);
+        }
+        if (preUploadedEncryptedFile != null) {
+            sendMessageParams.videoEditedInfo.encryptedFile = null;
         }
         return true;
     }
