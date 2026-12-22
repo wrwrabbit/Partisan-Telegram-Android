@@ -2995,9 +2995,10 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.messagesDidLoad) {
-            long dialogId = (Long) args[0];
-            List<MessageObject> messages = (List<MessageObject>) args[2];
-            if (savedChannelsMainAdapter != null) {
+            int reqClassGuid = (Integer) args[10];
+            if (reqClassGuid == classGuid && savedChannelsMainAdapter != null) {
+                long dialogId = (Long) args[0];
+                List<MessageObject> messages = (List<MessageObject>) args[2];
                 savedChannelsMainAdapter.messagesDidLoad(dialogId, messages);
             }
         } else if (id == NotificationCenter.loadingMessagesFailed) {
