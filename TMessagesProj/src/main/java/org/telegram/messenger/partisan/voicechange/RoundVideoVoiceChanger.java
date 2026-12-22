@@ -49,7 +49,9 @@ public class RoundVideoVoiceChanger {
 
     public void abortDrain() {
         drainAborted = true;
-        voiceChanger.forceStop();
+        if (!voiceChanger.isVoiceChangingFinished()) {
+            voiceChanger.forceStop();
+        }
         drainLatch.countDown();
     }
 
