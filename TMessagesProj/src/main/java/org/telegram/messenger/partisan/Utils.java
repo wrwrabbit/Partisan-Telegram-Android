@@ -32,6 +32,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -113,96 +114,116 @@ public class Utils {
     }
 
     public static void clearCache(Context context, Runnable onComplete) {
+        runOnUIThreadAsSoonAsPossible(() -> {
+            ImageLoader imageLoader = ImageLoader.getInstance();
+            if (FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE) == null) {
+                imageLoader.checkMediaPaths(() -> clearCacheDirectories(context, onComplete));
+            } else {
+                clearCacheDirectories(context, onComplete);
+            }
+        });
+    }
+
+    private static void clearCacheDirectories(Context context, Runnable onComplete) {
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                AndroidUtilities.runOnUIThread(() -> clearWebBrowserCache(context));
-                if (BrowserHistory.historyLoaded) {
-                    BrowserHistory.clearHistory();
+                try {
+                    AndroidUtilities.runOnUIThread(() -> clearWebBrowserCache(context));
+                    if (BrowserHistory.historyLoaded) {
+                        BrowserHistory.clearHistory();
+                    }
+                } catch (Exception e) {
+                    PartisanLog.e("Utils.clearCache browser cleanup failed", e);
                 }
 
                 for (int a = 0; a < 8; a++) {
-                    int type = -1;
-                    int documentsMusicType = 0;
-                    if (a == 0) {
-                        type = FileLoader.MEDIA_DIR_IMAGE;
-                    } else if (a == 1) {
-                        type = FileLoader.MEDIA_DIR_VIDEO;
-                    } else if (a == 2) {
-                        type = FileLoader.MEDIA_DIR_DOCUMENT;
-                        documentsMusicType = 1;
-                    } else if (a == 3) {
-                        type = FileLoader.MEDIA_DIR_DOCUMENT;
-                        documentsMusicType = 2;
-                    } else if (a == 4) {
-                        type = FileLoader.MEDIA_DIR_AUDIO;
-                    } else if (a == 5) {
-                        type = FileLoader.MEDIA_DIR_STORIES;
-                    } else if (a == 6) {
-                        type = 100;
-                    } else if (a == 7) {
-                        type = FileLoader.MEDIA_DIR_CACHE;
-                    }
-                    if (type == -1) {
-                        continue;
-                    }
-                    File file;
-                    if (type == 100) {
-                        file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache");
-                    } else {
-                        file = FileLoader.checkDirectory(type);
-                    }
-                    if (file != null) {
-                        CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
-                    }
-
-                    if (type == 100) {
-                        File drafts = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "drafts");
-                        CacheControlActivity.cleanDirJava(drafts.getAbsolutePath(), documentsMusicType, null, x -> {});
-                    }
-
-                    if (type == FileLoader.MEDIA_DIR_IMAGE || type == FileLoader.MEDIA_DIR_VIDEO) {
-                        int publicDirectoryType;
-                        if (type == FileLoader.MEDIA_DIR_IMAGE) {
-                            publicDirectoryType = FileLoader.MEDIA_DIR_IMAGE_PUBLIC;
+                    try {
+                        int type = -1;
+                        int documentsMusicType = 0;
+                        if (a == 0) {
+                            type = FileLoader.MEDIA_DIR_IMAGE;
+                        } else if (a == 1) {
+                            type = FileLoader.MEDIA_DIR_VIDEO;
+                        } else if (a == 2) {
+                            type = FileLoader.MEDIA_DIR_DOCUMENT;
+                            documentsMusicType = 1;
+                        } else if (a == 3) {
+                            type = FileLoader.MEDIA_DIR_DOCUMENT;
+                            documentsMusicType = 2;
+                        } else if (a == 4) {
+                            type = FileLoader.MEDIA_DIR_AUDIO;
+                        } else if (a == 5) {
+                            type = FileLoader.MEDIA_DIR_STORIES;
+                        } else if (a == 6) {
+                            type = 100;
+                        } else if (a == 7) {
+                            type = FileLoader.MEDIA_DIR_CACHE;
+                        }
+                        if (type == -1) {
+                            continue;
+                        }
+                        File cacheDir = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE);
+                        File file;
+                        if (type == 100) {
+                            file = cacheDir != null ? new File(cacheDir, "acache") : null;
                         } else {
-                            publicDirectoryType = FileLoader.MEDIA_DIR_VIDEO_PUBLIC;
+                            file = FileLoader.checkDirectory(type);
                         }
-                        file = FileLoader.checkDirectory(publicDirectoryType);
-
                         if (file != null) {
                             CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
                         }
-                    }
-                    if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
-                        file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES);
-                        if (file != null) {
-                            CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+
+                        if (type == 100 && cacheDir != null) {
+                            File drafts = new File(cacheDir, "drafts");
+                            CacheControlActivity.cleanDirJava(drafts.getAbsolutePath(), documentsMusicType, null, x -> {});
                         }
-                    }
 
-                    file = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "sharing");
-                    CacheControlActivity.cleanDirJava(file.getAbsolutePath(), 0, null, x -> {});
+                        if (type == FileLoader.MEDIA_DIR_IMAGE || type == FileLoader.MEDIA_DIR_VIDEO) {
+                            int publicDirectoryType;
+                            if (type == FileLoader.MEDIA_DIR_IMAGE) {
+                                publicDirectoryType = FileLoader.MEDIA_DIR_IMAGE_PUBLIC;
+                            } else {
+                                publicDirectoryType = FileLoader.MEDIA_DIR_VIDEO_PUBLIC;
+                            }
+                            file = FileLoader.checkDirectory(publicDirectoryType);
 
-                    File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    File logs = new File(downloads, "logs");
-                    if (logs.exists()) {
-                        try {
-                            CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
-                            logs.delete();
-                        } catch (Exception ignore) {
+                            if (file != null) {
+                                CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+                            }
                         }
-                    }
+                        if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
+                            file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES);
+                            if (file != null) {
+                                CacheControlActivity.cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, x -> {});
+                            }
+                        }
 
-                    if (TesterSettings.clearLogsWithCache.get().orElse(false)) {
-                        logs = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "logs");
+                        if (cacheDir != null) {
+                            file = new File(cacheDir, "sharing");
+                            CacheControlActivity.cleanDirJava(file.getAbsolutePath(), 0, null, x -> {});
+                        }
+
+                        File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                        File logs = new File(downloads, "logs");
                         if (logs.exists()) {
-                            CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
-                            logs.delete();
+                            try {
+                                CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
+                                logs.delete();
+                            } catch (Exception ignore) {
+                            }
                         }
+
+                        if (TesterSettings.clearLogsWithCache.get().orElse(false)) {
+                            logs = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "logs");
+                            if (logs.exists()) {
+                                CacheControlActivity.cleanDirJava(logs.getAbsolutePath(), 0, null, x -> {});
+                                logs.delete();
+                            }
+                        }
+                    } catch (Exception e) {
+                        PartisanLog.e("Utils.clearCache failed for type " + a, e);
                     }
                 }
-            } catch (Exception e) {
-                PartisanLog.e("Utils.clearCache failed", e);
             } finally {
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
