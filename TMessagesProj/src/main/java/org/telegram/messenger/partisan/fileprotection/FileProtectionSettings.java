@@ -16,7 +16,6 @@ public class FileProtectionSettings {
 
     public static void loadSettings() {
         for (Setting<?> setting : SettingUtils.getAllSettings(FileProtectionSettings.class)) {
-            setting.setPreferencesName("mainconfig");
             setting.load();
         }
     }
