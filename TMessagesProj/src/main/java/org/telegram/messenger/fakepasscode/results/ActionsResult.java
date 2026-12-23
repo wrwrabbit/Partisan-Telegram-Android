@@ -13,6 +13,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.fakepasscode.AccountIdHashUtils;
 import org.telegram.messenger.fakepasscode.Action;
 import org.telegram.messenger.fakepasscode.ChatFilter;
+import org.telegram.messenger.fakepasscode.LogOutAction;
 import org.telegram.messenger.partisan.serialization.PartisanListDeserializer;
 import org.telegram.messenger.partisan.serialization.PartisanCollectionSerializer;
 import org.telegram.messenger.partisan.serialization.PartisanSetDeserializer;
@@ -50,6 +51,10 @@ public class ActionsResult {
 
     @JsonIgnore
     public Set<Action> actionsPreventsLogoutAction = Collections.synchronizedSet(new HashSet<>());
+    @JsonIgnore
+    public Set<LogOutAction> pendingLogoutActions = Collections.synchronizedSet(new HashSet<>());
+    @JsonIgnore
+    public volatile boolean hasLogoutActionExecuted = false;
     @JsonIgnore
     private long activationTime = 0;
     @JsonIgnore

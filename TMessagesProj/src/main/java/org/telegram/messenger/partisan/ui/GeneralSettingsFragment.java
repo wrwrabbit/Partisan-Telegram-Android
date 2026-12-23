@@ -124,7 +124,7 @@ public class GeneralSettingsFragment extends PartisanBaseFragment {
                 || AppMigratorPreferences.isMigrationToMaskedPtg();
     }
 
-    private static boolean isNewsFeedAvailableForAnyAccount() {
+    public static boolean isNewsFeedAvailableForAnyAccount() {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()
                     && !FakePasscodeUtils.isHideAccount(a)

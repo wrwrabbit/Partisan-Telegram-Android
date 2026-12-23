@@ -26,6 +26,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.messenger.partisan.SavedChannelsDataCache;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
@@ -88,8 +89,10 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
     private boolean chatLoading = false;
     LongSparseArray<ArrayList<MessageObject>> messageMap = new LongSparseArray<>();
 
-    private int pendingRefreshCount = 0;
+    private final Set<Long> pendingRefreshDialogIds = new HashSet<>();
     private Runnable onRefreshComplete;
+    private Runnable pendingResolveRunnable;
+    private boolean destroyed;
 
     private TLRPC.RequestPeerType requestPeerType;
     public boolean isEmpty;
@@ -171,6 +174,9 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
         boolean isForumCell;
         private boolean pinned;
         private int emptyType;
+        private int topMessageId;
+        private int topMessageDate;
+        private int topMessageEditDate;
 
         private final int stableId;
 
@@ -189,8 +195,15 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
                 stableId = stableIdPointer++;
             }
             if (chat != null) {
-                pinned = UserConfig.getInstance(currentAccount).pinnedSavedChannels.contains(chat.username);
+                pinned = SavedChannelsController.getInstance(currentAccount).isPinned(chat);
                 isForumCell = chat.forum;
+                ArrayList<MessageObject> msgs = messageMap.get(-chat.id);
+                MessageObject topMsg = msgs != null && !msgs.isEmpty() ? msgs.get(0) : null;
+                if (topMsg != null) {
+                    topMessageId = topMsg.getId();
+                    topMessageDate = topMsg.messageOwner.date;
+                    topMessageEditDate = topMsg.messageOwner.edit_date;
+                }
             }
         }
 
@@ -294,11 +307,10 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
                 ItemInternal oldItem = oldItems.get(oldItemPosition);
                 ItemInternal newItem = newItems.get(newItemPosition);
                 if (oldItem.viewType == VIEW_TYPE_DIALOG && oldItem.chat != null && newItem.chat != null) {
-                    ArrayList<MessageObject> oldMsgs = messageMap.get(-oldItem.chat.id);
-                    ArrayList<MessageObject> newMsgs = messageMap.get(-newItem.chat.id);
-                    int oldMsgId = oldMsgs != null && !oldMsgs.isEmpty() ? oldMsgs.get(0).getId() : 0;
-                    int newMsgId = newMsgs != null && !newMsgs.isEmpty() ? newMsgs.get(0).getId() : 0;
-                    return oldMsgId == newMsgId && oldItem.chat.id == newItem.chat.id;
+                    return oldItem.topMessageId == newItem.topMessageId
+                            && oldItem.topMessageDate == newItem.topMessageDate
+                            && oldItem.topMessageEditDate == newItem.topMessageEditDate
+                            && oldItem.chat.id == newItem.chat.id;
                 }
                 return oldItem.viewType == newItem.viewType;
             }
@@ -432,7 +444,7 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
                     cell.setDialogSelected(-chat.id == openedDialogId);
                 }
                 cell.setChecked(selectedDialogs.contains(-chat.id), false);
-                boolean pinned = UserConfig.getInstance(currentAccount).pinnedSavedChannels.contains(chat.username);
+                boolean pinned = SavedChannelsController.getInstance(currentAccount).isPinned(chat);
                 cell.setChat(chat, pinned, messageMap.get(-chat.id));
                 cell.checkHeight();
                 if (cell.collapsed != collapsedView) {
@@ -825,8 +837,18 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
 
     // ---- SavedChannels data loading (ported from SavedChannelsAdapterOld) ----
 
+    public void destroy() {
+        destroyed = true;
+        if (pendingResolveRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(pendingResolveRunnable);
+            pendingResolveRunnable = null;
+        }
+        pendingRefreshDialogIds.clear();
+        onRefreshComplete = null;
+    }
+
     public void loadChats() {
-        Set<String> names = UserConfig.getInstance(currentAccount).savedChannels;
+        Set<String> names = new HashSet<>(UserConfig.getInstance(currentAccount).savedChannels);
         MessagesController controller = MessagesController.getInstance(currentAccount);
         for (String name : names) {
             TLObject obj = controller.getUserOrChat(name);
@@ -844,11 +866,16 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
             }
             return;
         }
-        pendingRefreshCount = chats.size();
+        pendingRefreshDialogIds.clear();
         onRefreshComplete = onComplete;
         MessagesController controller = MessagesController.getInstance(currentAccount);
-        for (TLRPC.Chat chat : new ArrayList<>(chats)) {
-            controller.loadMessages(-chat.id, 0, false, 20, 0, 0, false, 0, 0, 2, 0, 0, 0, 0, 1, false);
+        ArrayList<TLRPC.Chat> chatsToRefresh = new ArrayList<>(chats);
+        for (TLRPC.Chat chat : chatsToRefresh) {
+            pendingRefreshDialogIds.add(-chat.id);
+        }
+        int classGuid = parentFragment != null ? parentFragment.getClassGuid() : 0;
+        for (TLRPC.Chat chat : chatsToRefresh) {
+            controller.loadMessages(-chat.id, 0, false, 20, 0, 0, false, 0, classGuid, 2, 0, 0, 0, 0, 1, false);
         }
     }
 
@@ -868,6 +895,9 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
     }
 
     private void loadOtherChats() {
+        if (destroyed || chatLoading) {
+            return;
+        }
         Set<String> names = new HashSet<>(UserConfig.getInstance(currentAccount).savedChannels);
         Set<String> existedNames = new HashSet<>();
         MessagesController controller = MessagesController.getInstance(currentAccount);
@@ -879,74 +909,86 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
         }
         names.removeAll(existedNames);
         names.removeAll(failedLoadChats);
-        if (!names.isEmpty() && !chatLoading) {
+        if (!names.isEmpty()) {
             chatLoading = true;
             String username = names.iterator().next();
-            Utilities.globalQueue.postRunnable(() -> resolveUsername(username), 1000);
+            pendingResolveRunnable = () -> {
+                pendingResolveRunnable = null;
+                if (!destroyed) {
+                    resolveUsername(username);
+                }
+            };
+            AndroidUtilities.runOnUIThread(pendingResolveRunnable, 1000);
         }
     }
 
     private void addChat(TLRPC.Chat chat) {
-        int position = getInsertPosition(chats, chat);
-        if (position < 0) {
-            SavedChannelsDataCache cache = SavedChannelsDataCache.getInstance(currentAccount);
-            ArrayList<MessageObject> cachedMessages = cache.messageMap.get(-chat.id);
-            if (cachedMessages != null) {
-                messageMap.put(-chat.id, new ArrayList<>(cachedMessages));
-            } else {
-                MessagesController.getInstance(currentAccount).loadMessages(-chat.id, 0, false, 20, 0, 0, false, 0, 0, 2, 0, 0, 0, 0, 1, false);
-            }
-            int insertPosition = -(position + 1);
-            chats.add(insertPosition, chat);
-            updateList(null);
+        if (chat == null) {
+            return;
         }
+        for (TLRPC.Chat existing : chats) {
+            if (existing.id == chat.id) {
+                return;
+            }
+        }
+        SavedChannelsDataCache cache = SavedChannelsDataCache.getInstance(currentAccount);
+        ArrayList<MessageObject> cachedMessages = cache.messageMap.get(-chat.id);
+        if (cachedMessages != null) {
+            messageMap.put(-chat.id, new ArrayList<>(cachedMessages));
+        } else {
+            int classGuid = parentFragment != null ? parentFragment.getClassGuid() : 0;
+            MessagesController.getInstance(currentAccount).loadMessages(-chat.id, 0, false, 20, 0, 0, false, 0, classGuid, 2, 0, 0, 0, 0, 1, false);
+        }
+        int position = getInsertPosition(chats, chat);
+        int insertPosition = position >= 0 ? position : -(position + 1);
+        chats.add(insertPosition, chat);
+        updateList(null);
     }
 
     private int getInsertPosition(List<TLRPC.Chat> list, TLRPC.Chat chat) {
-        List<String> pinnedChannels = UserConfig.getInstance(currentAccount).pinnedSavedChannels;
-        int position = Collections.binarySearch(list, chat, (a, b) -> {
-            int aIndex = pinnedChannels.indexOf(a.username);
-            int bIndex = pinnedChannels.indexOf(b.username);
+        SavedChannelsController controller = SavedChannelsController.getInstance(currentAccount);
+        int pinnedCount = controller.getPinnedSavedChannels().size();
+        return Collections.binarySearch(list, chat, (a, b) -> {
+            int aIndex = controller.getPinnedIndex(a);
+            int bIndex = controller.getPinnedIndex(b);
             if (aIndex == -1 && bIndex == -1) {
                 ArrayList<MessageObject> aMsgs = messageMap.get(-a.id);
                 ArrayList<MessageObject> bMsgs = messageMap.get(-b.id);
                 MessageObject aMessage = aMsgs != null && !aMsgs.isEmpty() ? aMsgs.get(0) : null;
                 MessageObject bMessage = bMsgs != null && !bMsgs.isEmpty() ? bMsgs.get(0) : null;
+                int cmp;
                 if (aMessage != null && bMessage != null) {
-                    return bMessage.messageOwner.date - aMessage.messageOwner.date;
+                    cmp = Integer.compare(bMessage.messageOwner.date, aMessage.messageOwner.date);
                 } else {
-                    return Boolean.compare(aMessage == null, bMessage == null);
+                    cmp = Boolean.compare(aMessage == null, bMessage == null);
                 }
+                return cmp != 0 ? cmp : Long.compare(a.id, b.id);
             } else {
-                aIndex = aIndex != -1 ? aIndex : pinnedChannels.size();
-                bIndex = bIndex != -1 ? bIndex : pinnedChannels.size();
-                return aIndex - bIndex;
+                aIndex = aIndex != -1 ? aIndex : pinnedCount;
+                bIndex = bIndex != -1 ? bIndex : pinnedCount;
+                int cmp = Integer.compare(aIndex, bIndex);
+                return cmp != 0 ? cmp : Long.compare(a.id, b.id);
             }
         });
-        if (position >= 0 && list.get(position).id != chat.id) {
-            position = -list.size() - 1;
-        }
-        return position;
     }
 
     public void fixChatPosition(String userName) {
-        if (chats != null) {
-            for (int i = 0; i < chats.size(); i++) {
-                if (chats.get(i).username != null && chats.get(i).username.equals(userName)) {
-                    fixChatPosition(i);
-                }
+        if (chats == null || userName == null) {
+            return;
+        }
+        for (int i = 0; i < chats.size(); i++) {
+            if (SavedChannelsController.matchesChatUsername(chats.get(i), userName)) {
+                fixChatPosition(i);
+                break;
             }
         }
     }
 
     public void fixChatPosition(int oldPosition) {
-        TLRPC.Chat chat = chats.get(oldPosition);
-        chats.remove(oldPosition);
+        TLRPC.Chat chat = chats.remove(oldPosition);
         int position = getInsertPosition(chats, chat);
-        if (position < 0) {
-            int insertPosition = -(position + 1);
-            chats.add(insertPosition, chat);
-        }
+        int insertPosition = position >= 0 ? position : -(position + 1);
+        chats.add(insertPosition, chat);
         updateList(null);
     }
 
@@ -956,76 +998,103 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
     }
 
     public void messagesDidLoad(long dialogId, List<MessageObject> messages) {
-        if (chats.stream().anyMatch(c -> c.id == -dialogId)) {
-            MessageObject topMessage = null;
+        int chatIndex = -1;
+        for (int i = 0; i < chats.size(); i++) {
+            if (chats.get(i).id == -dialogId) {
+                chatIndex = i;
+                break;
+            }
+        }
+        if (chatIndex < 0) {
+            return;
+        }
+
+        SavedChannelsDataCache cache = SavedChannelsDataCache.getInstance(currentAccount);
+        MessageObject topMessage = null;
+        if (messages != null) {
             for (MessageObject m : messages) {
                 if (topMessage == null || m.getId() > topMessage.getId()) {
                     topMessage = m;
                 }
             }
-            if (topMessage != null) {
-                ArrayList<MessageObject> existing = messageMap.get(dialogId);
-                MessageObject existingTop = existing != null && !existing.isEmpty() ? existing.get(0) : null;
-                if (existingTop == null || topMessage.getId() > existingTop.getId()) {
-                    ArrayList<MessageObject> group = new ArrayList<>();
-                    group.add(topMessage);
-                    if (topMessage.messageOwner.grouped_id != 0) {
-                        for (MessageObject m : messages) {
-                            if (m != topMessage && m.messageOwner.grouped_id == topMessage.messageOwner.grouped_id) {
-                                group.add(m);
-                            }
-                        }
-                    }
-                    messageMap.put(dialogId, group);
-                }
-            }
-            for (int i = 0; i < chats.size(); i++) {
-                if (chats.get(i).id == -dialogId) {
-                    fixChatPosition(i);
-                    break;
-                }
-            }
         }
-        notifyItemChanged(findDialogPosition(dialogId));
-        if (pendingRefreshCount > 0) {
-            pendingRefreshCount--;
-            if (pendingRefreshCount == 0 && onRefreshComplete != null) {
-                SavedChannelsDataCache cache = SavedChannelsDataCache.getInstance(currentAccount);
-                for (int i = 0; i < messageMap.size(); i++) {
-                    cache.messageMap.put(messageMap.keyAt(i), new ArrayList<>(messageMap.valueAt(i)));
+        if (topMessage != null) {
+            ArrayList<MessageObject> group = new ArrayList<>();
+            group.add(topMessage);
+            if (topMessage.messageOwner.grouped_id != 0) {
+                for (MessageObject m : messages) {
+                    if (m != topMessage && m.messageOwner.grouped_id == topMessage.messageOwner.grouped_id) {
+                        group.add(m);
+                    }
                 }
-                Runnable callback = onRefreshComplete;
-                onRefreshComplete = null;
-                callback.run();
             }
+            messageMap.put(dialogId, group);
+            cache.putMessages(dialogId, group);
+        } else if (messages != null && messages.isEmpty()) {
+            messageMap.remove(dialogId);
+            cache.remove(dialogId);
+        }
+        fixChatPosition(chatIndex);
+
+        int adapterPosition = findDialogPosition(dialogId);
+        if (adapterPosition >= 0) {
+            notifyItemChanged(adapterPosition);
+        }
+        finishPendingRefresh(dialogId);
+    }
+
+    public void messagesFailedToLoad(long dialogId) {
+        finishPendingRefresh(dialogId);
+    }
+
+    public void cancelPendingRefresh() {
+        pendingRefreshDialogIds.clear();
+        if (onRefreshComplete != null) {
+            Runnable callback = onRefreshComplete;
+            onRefreshComplete = null;
+            callback.run();
+        }
+    }
+
+    private void finishPendingRefresh(long dialogId) {
+        if (pendingRefreshDialogIds.remove(dialogId) && pendingRefreshDialogIds.isEmpty() && onRefreshComplete != null) {
+            SavedChannelsDataCache.getInstance(currentAccount).lastRefreshTime = System.currentTimeMillis();
+            Runnable callback = onRefreshComplete;
+            onRefreshComplete = null;
+            callback.run();
         }
     }
 
     private void resolveUsername(String username) {
         TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
         req.username = username;
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+        int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed) {
+                    return;
+                }
                 chatLoading = false;
                 if (response != null) {
-                    AndroidUtilities.runOnUIThread(() -> {
-                        TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
-                        MessagesController.getInstance(currentAccount).putUsers(res.users, false);
-                        MessagesController.getInstance(currentAccount).putChats(res.chats, false);
-                        MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
-                        if (res.chats.size() == 1) {
-                            addChat(res.chats.get(0));
-                        }
-                        loadOtherChats();
-                    });
-                } else {
-                    synchronized (this) {
+                    TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
+                    MessagesController.getInstance(currentAccount).putUsers(res.users, false);
+                    MessagesController.getInstance(currentAccount).putChats(res.chats, false);
+                    MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
+                    if (res.chats.size() == 1) {
+                        addChat(res.chats.get(0));
+                    } else {
                         failedLoadChats.add(username);
+                        updateList(null);
                     }
-                    loadOtherChats();
+                } else {
+                    failedLoadChats.add(username);
+                    updateList(null);
                 }
-            },
+                loadOtherChats();
+            }),
             ConnectionsManager.RequestFlagFailOnServerErrors
         );
+        if (parentFragment != null) {
+            ConnectionsManager.getInstance(currentAccount).bindRequestToGuid(reqId, parentFragment.getClassGuid());
+        }
     }
 
     public void moveSavedChannelDialogs(int fromPosition, int toPosition) {
@@ -1036,25 +1105,35 @@ public class SavedChannelsAdapter extends RecyclerListView.SelectionAdapter impl
         }
         TLRPC.Chat fromChat = chats.get(fromIndex);
         TLRPC.Chat toChat = chats.get(toIndex);
-        List<String> pinnedChannels = UserConfig.getInstance(currentAccount).pinnedSavedChannels;
-        int fromPinIdx = fromChat.username != null ? pinnedChannels.indexOf(fromChat.username) : -1;
-        int toPinIdx = toChat.username != null ? pinnedChannels.indexOf(toChat.username) : -1;
-        if (fromPinIdx >= 0 && toPinIdx >= 0) {
-            Collections.swap(pinnedChannels, fromPinIdx, toPinIdx);
-            UserConfig.getInstance(currentAccount).saveConfig(true);
+        if (SavedChannelsController.getInstance(currentAccount).swapPinnedOrder(fromChat, toChat)) {
+            Collections.swap(chats, fromIndex, toIndex);
+            updateList(null);
         }
-        Collections.swap(chats, fromIndex, toIndex);
-        updateList(null);
     }
 
     public void removeItems(List<String> selectedUsernames) {
-        chats = chats.stream().filter(c -> !selectedUsernames.contains(c.username)).collect(Collectors.toCollection(ArrayList::new));
+        if (selectedUsernames == null || selectedUsernames.isEmpty()) {
+            return;
+        }
+        SavedChannelsDataCache cache = SavedChannelsDataCache.getInstance(currentAccount);
+        chats = chats.stream().filter(c -> {
+            boolean removed = selectedUsernames.stream().anyMatch(u -> SavedChannelsController.matchesChatUsername(c, u));
+            if (removed) {
+                messageMap.remove(-c.id);
+                cache.remove(-c.id);
+            }
+            return !removed;
+        }).collect(Collectors.toCollection(ArrayList::new));
         updateList(null);
     }
 
     public List<String> getSelectedUserNames() {
-        return chats.stream().filter(c -> selectedDialogs.contains(-c.id))
-                .map(c -> c.username).collect(Collectors.toList());
+        SavedChannelsController controller = SavedChannelsController.getInstance(currentAccount);
+        return chats.stream()
+                .filter(c -> selectedDialogs.contains(-c.id))
+                .map(controller::findSavedOrPrimaryUsername)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     public ArrayList<TLRPC.Chat> getChats() {

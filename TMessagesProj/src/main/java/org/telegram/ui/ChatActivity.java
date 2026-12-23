@@ -3183,6 +3183,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.botForumDraftDelete)
             .add(NotificationCenter.joinedGroup)
             .addGlobal(NotificationCenter.emojiLoaded)
+            .addGlobal(NotificationCenter.htmlMessagesBlockStateChanged)
             .addGlobal(NotificationCenter.invalidateMotionBackground)
             .addGlobal(NotificationCenter.didSetNewWallpapper)
             .addGlobal(NotificationCenter.didApplyNewTheme)
@@ -4368,7 +4369,7 @@ public class ChatActivity extends BaseFragment implements
                         did = -currentChat.id;
                     }
                     if (DialogObject.isChatDialog(did)) {
-                        if (getUserConfig().saveChannel(getMessagesController().getChat(-did))) {
+                        if (org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).saveChannel(getMessagesController().getChat(-did))) {
                             getUserConfig().saveConfig(true);
                             getNotificationCenter().postNotificationName(NotificationCenter.savedChannelAdded);
                             Toast.makeText(getParentActivity(), LocaleController.getString("Saved", R.string.Saved), Toast.LENGTH_SHORT).show();
@@ -4908,10 +4909,10 @@ public class ChatActivity extends BaseFragment implements
                     && !isEncryptedChat() && !isEncryptedGroup() && SharedConfig.showDeleteMyMessages) {
                 headerItem.lazilyAddSubItem(delete_messages, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteMyMessages));
             }
-            if (!isTopic && getUserConfig().isChannelSavingAllowed(chat)) {
+            if (!isTopic && org.telegram.messenger.partisan.SavedChannelsController.getInstance(currentAccount).isChannelSavingAllowed(chat)) {
                 saveItem = headerItem.lazilyAddSubItem(save, R.drawable.msg_fave, LocaleController.getString("Save", R.string.Save));
             }
-            if (org.telegram.messenger.partisan.settings.TesterSettings.areTesterSettingsActivated()) {
+            if (org.telegram.messenger.partisan.settings.TesterSettings.areTesterSettingsVisible()) {
                 headerItem.lazilyAddSubItem(send_test_messages, R.drawable.msg_send, "Send Test Messages");
             }
         } else if (chatMode == MODE_EDIT_BUSINESS_LINK) {
@@ -19046,7 +19047,7 @@ public class ChatActivity extends BaseFragment implements
             adjustPanLayoutHelper.onAttach();
             chatActivityEnterView.setAdjustPanLayoutHelper(adjustPanLayoutHelper);
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
-            if (messageObject != null && (messageObject.isRoundVideo() || messageObject.isVideo()) && messageObject.eventId == 0 && messageObject.getDialogId() == dialog_id) {
+            if (messageObject != null && (messageObject.isRoundVideo() || messageObject.isVideo()) && messageObject.eventId == 0 && isCurrentDialogId(messageObject.getDialogId())) {
                 MediaController.getInstance().setTextureView(createTextureView(false), aspectRatioFrameLayout, videoPlayerContainer, true);
             }
             if (pullingDownDrawable != null) {
@@ -23688,6 +23689,18 @@ public class ChatActivity extends BaseFragment implements
                     }
                 });
                 showDialog(alert);
+            }
+        } else if (id == NotificationCenter.htmlMessagesBlockStateChanged) {
+            boolean changed = false;
+            for (MessageObject msg : messages) {
+                if (MessageObject.getMedia(msg) instanceof TLRPC.TL_messageMediaWidget) {
+                    msg.generateLayout(null);
+                    msg.forceUpdate = true;
+                    changed = true;
+                }
+            }
+            if (changed && chatAdapter != null) {
+                chatAdapter.notifyDataSetChanged();
             }
         } else if (id == NotificationCenter.emojiLoaded) {
             if (chatListView != null) {

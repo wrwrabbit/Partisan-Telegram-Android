@@ -362,7 +362,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
 
         final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        useProxySettings = preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
+        useProxySettings = !org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideProxies() && preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
 
         updateRows(true);
 
@@ -635,7 +635,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
         if (notify) {
             proxyList.clear();
-            proxyList.addAll(SharedConfig.proxyList);
+            if (!org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideProxies()) {
+                proxyList.addAll(SharedConfig.proxyList);
+            }
 
             boolean checking = false;
             if (!wasCheckedAllList) {
@@ -735,6 +737,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
             updateRows(false);
         } else if (id == NotificationCenter.proxySettingsChanged) {
+            if (org.telegram.messenger.fakepasscode.FakePasscodeUtils.isHideProxies()) {
+                useProxySettings = false;
+            }
             updateRows(true);
         } else if (id == NotificationCenter.didUpdateConnectionState) {
             int state = ConnectionsManager.getInstance(account).getConnectionState();

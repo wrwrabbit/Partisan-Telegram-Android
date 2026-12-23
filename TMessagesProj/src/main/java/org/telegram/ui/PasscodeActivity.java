@@ -1343,7 +1343,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             animateSuccessAnimation(() -> {
                 getMediaDataController().buildShortcuts();
                 if (isFirst && !returnToPreviousFragment) {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+                    PasscodeActivity passcodeActivity = new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS);
+                    passcodeActivity.originalSettings = originalSettings;
+                    presentFragment(passcodeActivity, true);
                     if (openedSettings != null) {
                         AndroidUtilities.runOnUIThread(openedSettings);
                         openedSettings = null;

@@ -43,10 +43,12 @@ import org.json.JSONObject;
 import org.telegram.messenger.fakepasscode.results.ActionsResult;
 import org.telegram.messenger.fakepasscode.FakePasscode;
 import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionSettings;
 import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
+import org.telegram.messenger.partisan.settings.SettingUtils;
 import org.telegram.messenger.partisan.settings.TesterSettings;
 import org.telegram.messenger.partisan.serialization.PartisanDefaultTyping;
 import org.telegram.messenger.partisan.update.UpdateApkRemoveRunnable;
@@ -741,7 +743,7 @@ public class SharedConfig {
                 return;
             }
         }
-        saveConfig();
+        saveBadPasscodeAttempts();
     }
 
     private static void migrateSharedConfig() {
@@ -777,6 +779,24 @@ public class SharedConfig {
         if (sharedConfigMigrationVersion == 3) {
             if (!BuildVars.DEBUG_PRIVATE_VERSION) {
                 activatedTesterSettingType = 0;
+            }
+            sharedConfigMigrationVersion++;
+        }
+        if (sharedConfigMigrationVersion == 4) {
+            SharedPreferences userConfigPrefs = ApplicationLoader.applicationContext.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
+            SharedPreferences mainConfigPrefs = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+            List<String> keysToMigrate = SettingUtils.getAllSettingKeys(
+                    TesterSettings.class,
+                    VoiceChangeSettings.class,
+                    PartisanTelegramSettings.class
+            );
+            keysToMigrate.add("badPasscodeAttemptList");
+            if (SettingUtils.migratePreferences(userConfigPrefs, mainConfigPrefs, keysToMigrate)) {
+                TesterSettings.loadSettings();
+                VoiceChangeSettings.loadSettings();
+                PartisanTelegramSettings.loadSettings();
+                loadBadPasscodeAttempts(mainConfigPrefs);
+                migrateBadPasscodeAttempts();
             }
             sharedConfigMigrationVersion++;
         }
@@ -843,13 +863,6 @@ public class SharedConfig {
             try {
                 if (preferences.contains("fakePasscodeActionsResult")) {
                     fakePasscodeActionsResult = fromJson(preferences.getString("fakePasscodeActionsResult", null), ActionsResult.class);
-                }
-            } catch (Exception e) {
-                PartisanLog.handleException(e);
-            }
-            try {
-                if (preferences.contains("badPasscodeAttemptList")) {
-                    badPasscodeAttemptList = fromJson(preferences.getString("badPasscodeAttemptList", null), BadPasscodeAttemptWrapper.class).badTries;
                 }
             } catch (Exception e) {
                 PartisanLog.handleException(e);
@@ -995,6 +1008,7 @@ public class SharedConfig {
             marketIcons = preferences.getBoolean("marketIcons", false);
             additionalVerifiedBadges = preferences.getBoolean("additionalVerifiedBadges", true);
             sharedConfigMigrationVersion = preferences.getInt("sharedConfigMigrationVersion", 0);
+            loadBadPasscodeAttempts(preferences);
             messageSeenHintCount = preferences.getInt("messageSeenCount", 3);
             emojiInteractionsHintCount = preferences.getInt("emojiInteractionsHintCount", 3);
             dayNightThemeSwitchHintCount = preferences.getInt("dayNightThemeSwitchHintCount", 3);
@@ -1141,10 +1155,20 @@ public class SharedConfig {
         saveBadPasscodeAttempts();
     }
 
+    private static void loadBadPasscodeAttempts(SharedPreferences preferences) {
+        try {
+            if (preferences.contains("badPasscodeAttemptList")) {
+                badPasscodeAttemptList = fromJson(preferences.getString("badPasscodeAttemptList", null), BadPasscodeAttemptWrapper.class).badTries;
+            }
+        } catch (Exception e) {
+            PartisanLog.handleException(e);
+        }
+    }
+
     public static void saveBadPasscodeAttempts() {
         synchronized (sync) {
             try {
-                SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
+                SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
                 SharedPreferences.Editor editor = preferences.edit();
                 editor.putString("badPasscodeAttemptList", toJson(new BadPasscodeAttemptWrapper(badPasscodeAttemptList)));
                 editor.apply();
@@ -1216,6 +1240,7 @@ public class SharedConfig {
         }
         boolean originalAppDisguiseChanged = (oldIndex == -1) != (fakePasscodeActivatedIndex == -1);
         if (originalAppDisguiseChanged) {
+            HtmlMessageBlocker.onPolicyChanged();
             AndroidUtilities.runOnUIThread(() ->
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged)
             );
@@ -1330,9 +1355,13 @@ public class SharedConfig {
                         for (FakePasscode p: fakePasscodes) {
                             p.onDelete();
                         }
+                        boolean wasFakeActivated = fakePasscodeActivatedIndex != -1;
                         fakePasscodes.clear();
                         fakePasscodeActivatedIndex = -1;
                         saveConfig();
+                        if (wasFakeActivated) {
+                            HtmlMessageBlocker.onPolicyChanged();
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }

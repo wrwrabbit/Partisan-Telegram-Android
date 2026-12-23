@@ -43,6 +43,7 @@ import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.fakepasscode.RemoveAfterReadingMessages;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.WidgetUtils;
+import org.telegram.messenger.partisan.deferredactions.DeferredActions;
 import org.telegram.messenger.partisan.update.UpdateData;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
@@ -278,6 +279,7 @@ public class ApplicationLoader extends Application {
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
         checkFiledCopiedFromOldTelegram();
+        DeferredActions.runPendingBeforeAccountsInit();
         if (org.telegram.messenger.partisan.settings.TesterSettings.saveLogcatAfterRestart.get().orElse(false)) {
             saveLogcatFile();
         }
@@ -297,6 +299,7 @@ public class ApplicationLoader extends Application {
                 FeedReports.resume(a);
             }
         }
+        DeferredActions.runPendingAfterAccountsInit();
         FakePasscodeUtils.autoAddHidingsToAllFakePasscodes();
         WidgetUtils.updateAllWidgets();
 

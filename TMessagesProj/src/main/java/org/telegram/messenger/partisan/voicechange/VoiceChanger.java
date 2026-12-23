@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -19,8 +20,8 @@ public class VoiceChanger {
     private final List<AbstractDispatcherNode> dispatcherNodes = new ArrayList<>();
     private final ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
     protected final AudioSaverProcessor audioSaver;
-    private boolean writingFinished = false;
-    private boolean voiceChangingFinished = false;
+    private volatile boolean writingFinished = false;
+    private volatile boolean voiceChangingFinished = false;
 
     private final ParametersProvider parametersProvider;
     private Runnable stopCallback;
@@ -112,7 +113,7 @@ public class VoiceChanger {
         }
 
         final byte[] dataFinal = data.clone();
-        threadPoolExecutor.execute(() -> {
+        executeIfNotShutdown(() -> {
             try {
                 if (writingFinished) {
                     return;
@@ -128,7 +129,7 @@ public class VoiceChanger {
         if (writingFinished) {
             return;
         }
-        threadPoolExecutor.execute(() -> {
+        executeIfNotShutdown(() -> {
             try {
                 writingFinished = true;
                 initialOutputStream.close();
@@ -140,7 +141,7 @@ public class VoiceChanger {
 
     public void forceStop() {
         notifyWritingFinished();
-        threadPoolExecutor.execute(() -> {
+        executeIfNotShutdown(() -> {
             try {
                 for (AbstractDispatcherNode dispatcherNode : dispatcherNodes) {
                     dispatcherNode.forceStopDispatcher();
@@ -149,6 +150,16 @@ public class VoiceChanger {
                 throw new RuntimeException(e);
             }
         });
+    }
+
+    private void executeIfNotShutdown(Runnable task) {
+        if (threadPoolExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            threadPoolExecutor.execute(task);
+        } catch (RejectedExecutionException ignored) {
+        }
     }
 
     public boolean isWritingFinished() {

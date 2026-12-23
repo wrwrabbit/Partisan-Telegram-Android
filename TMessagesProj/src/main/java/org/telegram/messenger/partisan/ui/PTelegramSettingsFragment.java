@@ -136,12 +136,14 @@ public class PTelegramSettingsFragment extends PartisanBaseFragment {
     }
 
     private static BaseFragment createOriginalPasscodeFragment() {
+        int type;
         if (!SharedConfig.passcodeEnabled()) {
-            return PasscodeActivity.determineOpenFragment();
+            type = PasscodeActivity.TYPE_SETUP_CODE;
+        } else {
+            type = SharedConfig.protectPtelegramSettings
+                    ? PasscodeActivity.TYPE_MANAGE_CODE_SETTINGS
+                    : PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS;
         }
-        int type = SharedConfig.protectPtelegramSettings
-                ? PasscodeActivity.TYPE_MANAGE_CODE_SETTINGS
-                : PasscodeActivity.TYPE_ENTER_CODE_TO_MANAGE_SETTINGS;
         PasscodeActivity passcodeActivity = new PasscodeActivity(type);
         passcodeActivity.originalSettings = true;
         return passcodeActivity;

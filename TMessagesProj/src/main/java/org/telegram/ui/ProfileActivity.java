@@ -15603,6 +15603,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     new SearchResult(500, getString(R.string.EditName), 0, () -> f.presentFragment(new ChangeNameActivity(resourcesProvider))),
                     new SearchResult(501, getString(R.string.ChangePhoneNumber), 0, () -> PartisanWarningDialogBuilder.showCantChangePhoneNumberDialogIfNeeded(f, () -> f.presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER_FAKE_PASSCODE)))).withLink("tg://settings/edit/change-number"),
                     new SearchResult(502, getString(R.string.AddAnotherAccount), 0, () -> {
+                        if (UserConfig.getActivatedAccountsCount() >= UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
+                            return;
+                        }
                         int freeAccount = -1;
                         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                             if (!UserConfig.getInstance(a).isClientActivated()) {
@@ -15891,6 +15894,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10019, getString(R.string.AvatarDisabling), null, getString(R.string.PartisanTelegramSettings), getString(R.string.ChatsAndChannelsSettings), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.ChatsAndChannelsSettingsFragment::new))) : null,
                     !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10020, getString(R.string.ChatRenaming), null, getString(R.string.PartisanTelegramSettings), getString(R.string.ChatsAndChannelsSettings), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.ChatsAndChannelsSettingsFragment::new))) : null,
                     !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10021, getString(R.string.ShowId), null, getString(R.string.PartisanTelegramSettings), getString(R.string.ChatsAndChannelsSettings), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.ChatsAndChannelsSettingsFragment::new))) : null,
+                    !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10031, getString(R.string.BlockHtmlMessages), null, getString(R.string.PartisanTelegramSettings), getString(R.string.ChatsAndChannelsSettings), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.ChatsAndChannelsSettingsFragment::new))) : null,
                     !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10022, getString(R.string.ShowVersion), null, getString(R.string.PartisanTelegramSettings), getString(R.string.PartisanGeneralSettings), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.GeneralSettingsFragment::new))) : null,
 
                     !FakePasscodeUtils.isFakePasscodeActivated() ? new SearchResult(10023, getString(R.string.BruteForceProtection), null, getString(R.string.PartisanTelegramSettings), getString(R.string.BadPasscodeReaction), R.drawable.settings_ptelegram_filled, () -> f.presentFragment(PTelegramSettingsFragment.checkLockAndCreate(org.telegram.messenger.partisan.ui.BadPasscodeReactionFragment::new))) : null,
@@ -16248,6 +16252,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 continue;
                             }
                             if (result.guid == 502) {
+                                if (UserConfig.getActivatedAccountsCount() >= UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
+                                    continue;
+                                }
                                 int freeAccount = -1;
                                 for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
                                     if (!UserConfig.getInstance(b).isClientActivated()) {

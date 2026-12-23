@@ -701,7 +701,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         });
 
         ItemOptions o = ItemOptions.makeOptions(this, button);
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
+        if (UserConfig.getActivatedAccountsCount() < UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
             o.add(R.drawable.msg_addbot, getString(R.string.AddAccount), () -> {
                 int freeAccounts = 0;
                 Integer availableAccount = null;
@@ -906,7 +906,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (savedChannelsTabShown) {
                 Bundle args = new Bundle();
                 args.putBoolean("hasMainTabs", true);
-                return new SavedChannelsActivity(args);
+                SavedChannelsActivity savedChannelsActivity = new SavedChannelsActivity(args);
+                savedChannelsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
+                return savedChannelsActivity;
             }
             if (newsTabShown) {
                 return new NewsActivity();

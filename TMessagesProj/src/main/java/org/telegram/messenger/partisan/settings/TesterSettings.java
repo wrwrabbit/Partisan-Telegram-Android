@@ -4,6 +4,7 @@ import android.util.Pair;
 
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -38,6 +39,11 @@ public class TesterSettings {
 
     public static boolean areTesterSettingsActivated() {
         return SharedConfig.activatedTesterSettingType != 0;
+    }
+
+    public static boolean areTesterSettingsVisible() {
+        return areTesterSettingsActivated()
+                && (!FakePasscodeUtils.isFakePasscodeActivated() || showTesterSettingsWithFakePasscode.get().orElse(false));
     }
 
     private static List<Setting<?>> getAllSettings() {

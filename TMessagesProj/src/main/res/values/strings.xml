@@ -12609,8 +12609,12 @@
     <string name="ShowQuotedLabel">Show \"%s\"</string>
     <string name="AccidentalActionsProtection">Protection from Accidental Actions</string>
     <string name="CancelDataTransfer">Cancel Data Transfer</string>
-    <string name="PartisanUnsupportedMediaSetting">Partisan placeholder message</string>
-    <string name="PartisanUnsupportedMediaSettingInfo">If a message is not supported, a notice about the upcoming release of Partisan Telegram will be shown. Disable to show the standard message.</string>
+    <string name="PartisanUnsupportedMediaSetting">Partisan placeholder messages</string>
+    <string name="PartisanUnsupportedMediaSettingInfo">Mention Partisan Telegram in placeholders for unsupported and blocked HTML messages. Disable to show neutral placeholders without mentioning Partisan Telegram.</string>
     <string name="ShowNewsTab">Show News tab</string>
     <string name="ShowNewsTabInfo">If disabled, the News tab will be replaced with the Contacts tab. Even if a fake passcode is activated.</string>
+    <string name="BlockHtmlMessages">Block HTML messages</string>
+    <string name="BlockHtmlMessagesInfo">Prevent HTML messages from running. HTML messages work normally in fake passcode mode.</string>
+    <string name="HtmlMessageBlockedTitle">HTML message blocked</string>
+    <string name="HtmlMessageBlockedText">HTML messages are blocked in Partisan settings.</string>
 </resources>

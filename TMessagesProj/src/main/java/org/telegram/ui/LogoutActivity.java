@@ -81,7 +81,7 @@ public class LogoutActivity extends BaseFragment {
 
         rowCount = 0;
         alternativeHeaderRow = rowCount++;
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
+        if (UserConfig.getActivatedAccountsCount() < UserConfig.getMaxAccountCountForCurrentFakePasscodeState()) {
             addAccountRow = rowCount++;
         } else {
             addAccountRow = -1;

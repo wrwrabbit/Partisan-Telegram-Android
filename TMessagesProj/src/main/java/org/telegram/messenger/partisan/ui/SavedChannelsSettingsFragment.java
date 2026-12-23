@@ -5,16 +5,11 @@ import static org.telegram.messenger.LocaleController.getString;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.messenger.partisan.ui.items.AbstractViewItem;
 import org.telegram.messenger.partisan.ui.items.DescriptionItem;
 import org.telegram.messenger.partisan.ui.items.ToggleItem;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
 
 public class SavedChannelsSettingsFragment extends PartisanBaseFragment {
 
@@ -36,23 +31,14 @@ public class SavedChannelsSettingsFragment extends PartisanBaseFragment {
                                 SharedConfig.showSavedChannels = v;
                                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.savedChannelsButtonStateChanged);
                             };
-                            switcher.isChanged = config -> {
-                                List<String> savedChannels = Arrays.asList(config.defaultChannels.split(","));
-                                if (savedChannels.size() != config.savedChannels.size() || !savedChannels.containsAll(config.savedChannels)) {
-                                    return true;
-                                }
-                                return !savedChannels.equals(config.pinnedSavedChannels);
-                            };
+                            switcher.isChanged = SavedChannelsController::hasCustomSavedChannels;
                             switcher.dangerousActionTitle = getString(R.string.ClearSavedChannelsTitle);
                             switcher.positiveButtonText = getString(R.string.ClearButton);
                             switcher.negativeButtonText = getString(R.string.NotClear);
                             switcher.neutralButtonText = getString(R.string.Cancel);
                             switcher.dangerousAction = accountInstance -> {
-                                UserConfig config = accountInstance.getUserConfig();
-                                List<String> savedChannels = Arrays.asList(config.defaultChannels.split(","));
-                                config.savedChannels = new HashSet<>(savedChannels);
-                                config.pinnedSavedChannels = new ArrayList<>(savedChannels);
-                                config.saveConfig(false);
+                                SavedChannelsController.getInstance(accountInstance.getCurrentAccount()).resetAndClearCache();
+                                accountInstance.getUserConfig().saveConfig(false);
                             };
                             switcher.onSettingChanged = () -> listAdapter.notifyItemRangeChanged(0, listAdapter.getItemCount());
                             switcher.switchSetting();
