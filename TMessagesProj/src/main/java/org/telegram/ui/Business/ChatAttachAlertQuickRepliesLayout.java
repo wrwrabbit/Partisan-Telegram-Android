@@ -2,6 +2,7 @@ package org.telegram.ui.Business;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import org.telegram.messenger.FileLog;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -36,6 +37,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.ChatAttachAlert;
@@ -61,7 +63,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
 @SuppressLint("ViewConstructor")
-public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAlertLayout implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
+public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAlertLayout implements Theme.Colorable, NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
     private static final int ANIMATOR_ID_FADE_VISIBLE = 0;
 
@@ -74,8 +76,8 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
     private final ShareAdapter listAdapter;
     private final ShareSearchAdapter searchAdapter;
     private final EmptyTextProgressView emptyView;
-    private final FragmentSearchField searchField;
-    private final View fadeView;
+    private final ChatAttachAlert.AttachSearchField searchField;
+    private final ChatAttachAlert.LayoutTopFadeView fadeView;
 
     public static class UserCell extends FrameLayout {
 
@@ -120,7 +122,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
                 }
             };
             NotificationCenter.listenEmojiLoading(nameTextView);
-            nameTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+            ThemeBind.textColor(nameTextView, Theme.key_dialogTextBlack, resourcesProvider);
             nameTextView.setTypeface(AndroidUtilities.bold());
             nameTextView.setTextSize(16);
             nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -128,7 +130,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
 
             statusTextView = new SimpleTextView(context);
             statusTextView.setTextSize(13);
-            statusTextView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
+            ThemeBind.textColor(statusTextView, Theme.key_dialogTextGray2, resourcesProvider);
             statusTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
             addView(statusTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 28 : 72, 36, LocaleController.isRTL ? 72 : 28, 0));
 
@@ -306,11 +308,9 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
 
         searchAdapter = new ShareSearchAdapter(context);
 
-        fadeView = new ChatAttachAlert.SearchFadeView(context, Theme.key_windowBackgroundWhite, resourcesProvider);
-        fadeView.setVisibility(INVISIBLE);
-
         frameLayout = new FrameLayout(context);
         searchField = new ChatAttachAlert.AttachSearchField(context, parentAlert, resourcesProvider);
+        fadeView = new ChatAttachAlert.LayoutTopFadeView(context, parentAlert, searchField::getBottom);
         searchField.setPadding(dp(4), dp(4), dp(4), dp(4));
         searchField.editText.addTextChangedListener(new TextWatcherImpl() {
             @Override
@@ -339,7 +339,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
         searchField.editText.setHint(LocaleController.getString(R.string.BusinessRepliesSearch));
         frameLayout.addView(fadeView, LayoutHelper.createFrameMatchParent());
         MarginLayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.LEFT, 7, 8, 7, 4);
-        lp.topMargin += AndroidUtilities.statusBarHeight;
+        lp.topMargin += parentAlert.getSafeInsetTop();
         frameLayout.addView(searchField, lp);
 
         emptyView = new EmptyTextProgressView(context, null, resourcesProvider);
@@ -349,7 +349,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
         listView = new RecyclerListView(context, resourcesProvider) {
             @Override
             protected boolean allowSelectChildAtPosition(float x, float y) {
-                return y >= parentAlert.scrollOffsetY[0] + AndroidUtilities.dp(30) + (!parentAlert.inBubbleMode ? AndroidUtilities.statusBarHeight : 0);
+                return y >= parentAlert.getSheetMetrics().itemTop[0] + AndroidUtilities.dp(30) + (!parentAlert.inBubbleMode ? parentAlert.getSafeInsetTop() : 0);
             }
 
             @Override
@@ -361,8 +361,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
             }
         };
         listView.setSections();
-        iBlur3Capture = listView;
-        iBlur3CaptureView = listView;
+        setBlur3Capture(listView);
         occupyStatusBar = true;
         occupyNavigationBar = true;
         NotificationCenter.getGlobalInstance().listen(listView, NotificationCenter.emojiLoaded, args -> {
@@ -380,7 +379,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
                     @Override
                     public int calculateDyToMakeVisible(View view, int snapPreference) {
                         int dy = super.calculateDyToMakeVisible(view, snapPreference);
-                        dy -= (listView.getPaddingTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(8));
+                        dy -= (listView.getPaddingTop() - parentAlert.getSafeInsetTop() - AndroidUtilities.dp(8));
                         return dy;
                     }
 
@@ -399,7 +398,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
         listView.setClipToPadding(false);
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
         listView.setAdapter(listAdapter = new ShareAdapter(context));
-        listView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
+        ThemeBind.listGlowColor(listView, Theme.key_dialogScrollGlow, resourcesProvider);
         listView.setOnItemClickListener((view, position) -> {
             Object object;
             if (listView.getAdapter() == searchAdapter) {
@@ -420,7 +419,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
                     return;
                 }
                 AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), ((QuickRepliesController.QuickReply) object).getMessagesCount(), payStars -> {
-                    QuickRepliesController.getInstance(UserConfig.selectedAccount).sendQuickReplyTo(parentAlert.getDialogId(), (QuickRepliesController.QuickReply) object);
+                    QuickRepliesController.getInstance(parentAlert.currentAccount).sendQuickReplyTo(parentAlert.getDialogId(), (QuickRepliesController.QuickReply) object);
                     parentAlert.dismiss();
                 });
             }
@@ -434,7 +433,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
         });
 
         lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 60, Gravity.LEFT | Gravity.TOP);
-        lp.height += AndroidUtilities.statusBarHeight;
+        lp.height += parentAlert.getSafeInsetTop();
         addView(frameLayout, lp);
 
         updateEmptyView();
@@ -472,7 +471,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
         }
         View child = listView.getChildAt(0);
         RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findContainingViewHolder(child);
-        int top = child.getTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(8);
+        int top = child.getTop() - parentAlert.getSafeInsetTop() - AndroidUtilities.dp(8);
         int newOffset = top > 0 && holder != null && holder.getAdapterPosition() == 0 ? top : 0;
         if (top >= 0 && holder != null && holder.getAdapterPosition() == 0) {
             newOffset = top;
@@ -507,7 +506,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
             padding = AndroidUtilities.dp(8);
             parentAlert.setAllowNestedScroll(false);
         } else {
-            if (!AndroidUtilities.isTablet() && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
+            if (parentAlert.isLandscapeSheet()) {
                 padding = (int) (availableHeight / 3.5f);
             } else {
                 padding = (availableHeight / 5 * 2);
@@ -515,7 +514,7 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
             parentAlert.setAllowNestedScroll(true);
         }
 
-        padding += AndroidUtilities.statusBarHeight;
+        padding += parentAlert.getSafeInsetTop();
         listView.setPaddingWithoutRequestLayout(0, padding, 0, listPaddingBottom);
     }
 
@@ -532,6 +531,13 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+    }
+
+    @Override
+    protected void collectCaptureViews(ArrayList<View> out) {
+        // the search field and its panel are never captured: they have the sheet's glass
+        out.add(emptyView);
+        super.collectCaptureViews(out);
     }
 
     @Override
@@ -569,7 +575,9 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
 
     @Override
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
-
+        if (id == ANIMATOR_ID_FADE_VISIBLE) {
+            fadeView.setFadeAlpha(factor);
+        }
     }
 
     public class ShareAdapter extends RecyclerListView.SectionsAdapter {
@@ -797,39 +805,60 @@ public class ChatAttachAlertQuickRepliesLayout extends ChatAttachAlert.AttachAle
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
 
-        ThemeDescription.ThemeDescriptionDelegate cellDelegate = () -> {
-            if (listView != null) {
-                int count = listView.getChildCount();
-                for (int a = 0; a < count; a++) {
-                    View child = listView.getChildAt(a);
-                    if (child instanceof UserCell) {
-                        ((UserCell) child).update(0);
-                    }
-                }
-            }
-        };
+        ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::cellDelegateThemeColors;
 
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
         themeDescriptions.add(new ThemeDescription(emptyView, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_emptyListPlaceholder));
         themeDescriptions.add(new ThemeDescription(emptyView, ThemeDescription.FLAG_PROGRESSBAR, null, null, null, null, Theme.key_progressCircle));
 
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_dialogScrollGlow));
 
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
-        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{UserCell.class}, new String[]{"nameTextView"}, null, null, null, Theme.key_dialogTextGray2));
-        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{UserCell.class}, new String[]{"statusTextView"}, null, null, cellDelegate, Theme.key_dialogTextGray2));
-        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{UserCell.class}, null, Theme.avatarDrawables, null, Theme.key_avatar_text));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundRed));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundOrange));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundViolet));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundGreen));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundCyan));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundBlue));
-        themeDescriptions.add(new ThemeDescription(null, 0, null, null, null, cellDelegate, Theme.key_avatar_backgroundPink));
 
         return themeDescriptions;
+    }
+
+    @Override
+    public void updateColors() {
+        try {
+            cellDelegateThemeColors();
+    
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void cellDelegateThemeColors() {
+    }
+
+    /** theme editor: colors this view shows (former ThemeDescription keys) */
+    @Override
+    public void addColorKeys(HashSet<Integer> colors) {
+        colors.add(Theme.key_avatar_backgroundPink);
+        colors.add(Theme.key_avatar_backgroundBlue);
+        colors.add(Theme.key_avatar_backgroundCyan);
+        colors.add(Theme.key_avatar_backgroundGreen);
+        colors.add(Theme.key_avatar_backgroundViolet);
+        colors.add(Theme.key_avatar_backgroundOrange);
+        colors.add(Theme.key_avatar_backgroundRed);
+        colors.add(Theme.key_avatar_text);
+        colors.add(Theme.key_dialogTextGray2);
+        colors.add(Theme.key_divider);
+        colors.add(Theme.key_listSelector);
+    }
+
+    @Override
+    public boolean onBackPressed() {
+        if (searchField.leaveSearch()) {
+            return true;
+        }
+        return super.onBackPressed();
+    }
+
+    @Override
+    public boolean tabsFollowKeyboard() {
+        // the keyboard is for the search: the tabs stay behind it
+        return false;
     }
 }

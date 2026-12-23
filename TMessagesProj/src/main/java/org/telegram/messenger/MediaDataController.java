@@ -54,6 +54,7 @@ import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.SQLite.SQLitePreparedStatementWrapper;
 import org.telegram.messenger.partisan.fileprotection.DraftsStorage;
+import org.telegram.messenger.partisan.fileprotection.FileProtectionUtils;
 import org.telegram.messenger.partisan.secretgroups.EncryptedGroupUtils;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
@@ -67,6 +68,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
 import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tgnet.tl.TL_aicompose;
 import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.tgnet.tl.TL_ephemeral;
 import org.telegram.tgnet.tl.TL_iv;
@@ -167,6 +169,13 @@ public class MediaDataController extends BaseController {
         draftsStorage.getAllAsync(this::applyLoadedDrafts);
 
         loadInitialData();
+    }
+
+    public static void reloadDraftsIfCreated(int num) {
+        MediaDataController localInstance = Instance[num];
+        if (localInstance != null) {
+            localInstance.draftsStorage.getAllAsync(localInstance::applyLoadedDrafts);
+        }
     }
 
     private void applyLoadedDrafts(Map<String, ?> values) {
@@ -424,6 +433,7 @@ public class MediaDataController extends BaseController {
         drafts.clear();
         draftMessages.clear();
         draftsStorage.edit().clear().apply();
+        clearAiChatStyles(); // [AI-ALWAYS]
 
         botInfos.clear();
         botKeyboards.clear();
@@ -1127,7 +1137,7 @@ public class MediaDataController extends BaseController {
         if (!found) {
             recentGifs.add(0, document);
         }
-        if ((recentGifs.size() > getMessagesController().savedGifsLimitDefault && !UserConfig.getInstance(currentAccount).isPremium()) || recentGifs.size() > getMessagesController().savedGifsLimitPremium) {
+        if ((recentGifs.size() > getMessagesController().config.savedGifsLimitDefault.get() && !UserConfig.getInstance(currentAccount).isPremium()) || recentGifs.size() > getMessagesController().config.savedGifsLimitPremium.get()) {
             TLRPC.Document old = recentGifs.remove(recentGifs.size() - 1);
             getMessagesStorage().getStorageQueue().postRunnable(() -> {
                 try {
@@ -3953,7 +3963,7 @@ public class MediaDataController extends BaseController {
                     req.flags |= 1;
                 }
                 if (replyMessageId != 0) {
-                    if (dialogId == getUserConfig().getClientUserId() || getMessagesStorage().isMonoForum(queryWithDialog)) {
+                    if (dialogId == getUserConfig().getClientUserId() || getMessagesController().isMonoForum(queryWithDialog)) {
                         req.saved_peer_id = getMessagesController().getInputPeer(replyMessageId);
                         req.flags |= 4;
                     } else {
@@ -4038,7 +4048,7 @@ public class MediaDataController extends BaseController {
             }, true);
         }
         if (lastReplyMessageId != 0) {
-            if (queryWithDialog == getUserConfig().getClientUserId() || getMessagesStorage().isMonoForum(queryWithDialog)) {
+            if (queryWithDialog == getUserConfig().getClientUserId() || getMessagesController().isMonoForum(queryWithDialog)) {
                 req.saved_peer_id = getMessagesController().getInputPeer(lastReplyMessageId);
                 req.flags |= 4;
             } else {
@@ -4725,17 +4735,17 @@ public class MediaDataController extends BaseController {
 
                             if (topicId != 0) {
                                 if (holeMessageId > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid > 0 AND m.mid < %d AND m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, max_id, holeMessageId, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid > 0 AND +m.mid < %d AND +m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, max_id, holeMessageId, type, countToLoad));
                                     isEnd = false;
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid > 0 AND m.mid < %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, max_id, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid > 0 AND +m.mid < %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, max_id, type, countToLoad));
                                 }
                             } else {
                                 if (holeMessageId > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid > 0 AND m.mid < %d AND m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, max_id, holeMessageId, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid > 0 AND +m.mid < %d AND +m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, max_id, holeMessageId, type, countToLoad));
                                     isEnd = false;
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid > 0 AND m.mid < %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, max_id, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid > 0 AND +m.mid < %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, max_id, type, countToLoad));
                                 }
                             }
                         } else if (min_id != 0) {
@@ -4753,17 +4763,17 @@ public class MediaDataController extends BaseController {
                             reverseMessages = true;
                             if (topicId != 0) {
                                 if (startHole > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid > 0 AND m.mid >= %d AND m.mid <= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, topicId, min_id, startHole, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid > 0 AND +m.mid >= %d AND +m.mid <= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, topicId, min_id, startHole, type, countToLoad));
                                 } else {
                                     isEnd = true;
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid > 0 AND m.mid >= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, topicId, min_id, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid > 0 AND +m.mid >= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, topicId, min_id, type, countToLoad));
                                 }
                             } else {
                                 if (startHole > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid > 0 AND m.mid >= %d AND m.mid <= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, min_id, startHole, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid > 0 AND +m.mid >= %d AND +m.mid <= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, min_id, startHole, type, countToLoad));
                                 } else {
                                     isEnd = true;
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid > 0 AND m.mid >= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, min_id, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid > 0 AND +m.mid >= %d AND m.type = %d ORDER BY m.date ASC, m.mid ASC LIMIT %d", beforeWhere, afterWhere, uid, min_id, type, countToLoad));
                                 }
                             }
                         } else {
@@ -4778,15 +4788,15 @@ public class MediaDataController extends BaseController {
                             cursor.dispose();
                             if (topicId != 0) {
                                 if (holeMessageId > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, holeMessageId, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, holeMessageId, type, countToLoad));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND m.mid > 0 AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_topics m %s WHERE %s m.uid = %d AND m.topic_id = %d AND +m.mid > 0 AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, topicId, type, countToLoad));
                                 }
                             } else {
                                 if (holeMessageId > 1) {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, holeMessageId, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid >= %d AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, holeMessageId, type, countToLoad));
                                 } else {
-                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND m.mid > 0 AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, type, countToLoad));
+                                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT m.data, m.mid FROM media_v4 m %s WHERE %s m.uid = %d AND +m.mid > 0 AND m.type = %d ORDER BY m.date DESC, m.mid DESC LIMIT %d", beforeWhere, afterWhere, uid, type, countToLoad));
                                 }
                             }
                         }
@@ -4968,7 +4978,7 @@ public class MediaDataController extends BaseController {
         });
     }
 
-    public void loadMusic(long dialogId, long maxId, long minId) {
+    public void loadMusic(long dialogId, long topicId, long maxId, long minId) {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             ArrayList<MessageObject> arrayListBegin = new ArrayList<>();
             ArrayList<MessageObject> arrayListEnd = new ArrayList<>();
@@ -4976,17 +4986,19 @@ public class MediaDataController extends BaseController {
                 for (int a = 0; a < 2; a++) {
                     ArrayList<MessageObject> arrayList = a == 0 ? arrayListBegin : arrayListEnd;
                     SQLiteCursor cursor;
-                    if (a == 0) {
+                    if (topicId != 0) {
+                        cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_topics WHERE uid = %d AND topic_id = %d AND +mid %s %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, topicId, a == 0 ? "<" : ">", a == 0 ? maxId : minId, MEDIA_MUSIC));
+                    } else if (a == 0) {
                         if (!DialogObject.isEncryptedDialog(dialogId)) {
-                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND mid < %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, maxId, MEDIA_MUSIC));
+                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid < %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, maxId, MEDIA_MUSIC));
                         } else {
-                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND mid > %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, maxId, MEDIA_MUSIC));
+                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid > %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, maxId, MEDIA_MUSIC));
                         }
                     } else {
                         if (!DialogObject.isEncryptedDialog(dialogId)) {
-                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND mid > %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, minId, MEDIA_MUSIC));
+                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid > %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, minId, MEDIA_MUSIC));
                         } else {
-                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND mid < %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, minId, MEDIA_MUSIC));
+                            cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT data, mid FROM media_v4 WHERE uid = %d AND +mid < %d AND type = %d ORDER BY date DESC, mid DESC LIMIT 1000", dialogId, minId, MEDIA_MUSIC));
                         }
                     }
 
@@ -5008,7 +5020,7 @@ public class MediaDataController extends BaseController {
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.musicDidLoad, dialogId, arrayListBegin, arrayListEnd));
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.musicDidLoad, dialogId, arrayListBegin, arrayListEnd, topicId));
         });
     }
     //---------------- MEDIA END ----------------
@@ -5591,7 +5603,7 @@ public class MediaDataController extends BaseController {
             try {
                 int lastTime = 0;
                 int lastMid = 0;
-                SQLiteCursor cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT MAX(mid), MAX(date) FROM messages_v2 WHERE uid = %d AND out = 1", dialogId));
+                SQLiteCursor cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT (SELECT mid FROM messages_v2 WHERE uid = %1$d AND out = 1 ORDER BY mid DESC LIMIT 1), (SELECT MAX(+date) FROM messages_v2 WHERE uid = %1$d AND out = 1)", dialogId));
                 if (cursor.next()) {
                     lastMid = cursor.intValue(0);
                     lastTime = cursor.intValue(1);
@@ -7898,6 +7910,141 @@ public class MediaDataController extends BaseController {
 
     //---------------- MESSAGES END ----------------
 
+    // ---------------------------------------------------------------- [AI-ALWAYS] per-chat AI compose style (layer 234)
+    // Server side, private to the user: set with aicompose.setChatStyle, delivered with drafts (draftMessage.ai_style /
+    // draftMessageEmpty.ai_style in dialog.draft, messages.getAllDrafts, updateDraftMessage). Kept apart from the drafts
+    // map on purpose: a draftMessageEmpty carrying only a style is not a draft for the dialog list.
+
+    private final LongSparseArray<TL_aicompose.inputAiComposeStyle> aiChatStyles = new LongSparseArray<>();
+    private SharedPreferences aiChatStylesPrefs;
+    private boolean aiChatStylesLoaded;
+
+    private void clearAiChatStylesPrefs() {
+        SharedPreferences prefs = aiChatStylesPrefs != null
+                ? aiChatStylesPrefs
+                : ApplicationLoader.applicationContext.getSharedPreferences("ai_chat_styles" + currentAccount, Activity.MODE_PRIVATE);
+        if (!prefs.getAll().isEmpty()) {
+            prefs.edit().clear().apply();
+        }
+        aiChatStylesPrefs = null;
+    }
+
+    private SharedPreferences aiChatStylesPrefs() {
+        if (FileProtectionUtils.shouldKeepChatPrefsInMemoryOnly(currentAccount)) {
+            if (!aiChatStylesLoaded || aiChatStylesPrefs != null) {
+                clearAiChatStylesPrefs();
+                aiChatStylesLoaded = true;
+            }
+            return null;
+        }
+        if (aiChatStylesPrefs == null) {
+            aiChatStylesPrefs = ApplicationLoader.applicationContext.getSharedPreferences("ai_chat_styles" + currentAccount, Activity.MODE_PRIVATE);
+            for (Map.Entry<String, ?> entry : aiChatStylesPrefs.getAll().entrySet()) {
+                try {
+                    final SerializedData data = new SerializedData(Utilities.hexToBytes((String) entry.getValue()));
+                    final TL_aicompose.inputAiComposeStyle style = TL_aicompose.inputAiComposeStyle.TLdeserialize(data, data.readInt32(true), true);
+                    data.cleanup();
+                    if (style != null) {
+                        aiChatStyles.put(Utilities.parseLong(entry.getKey()), style);
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+            aiChatStylesLoaded = true;
+        }
+        return aiChatStylesPrefs;
+    }
+
+    public TL_aicompose.inputAiComposeStyle getAiChatStyle(long dialogId) {
+        aiChatStylesPrefs();
+        return aiChatStyles.get(dialogId);
+    }
+
+    private static boolean isEmptyAiChatStyle(TL_aicompose.inputAiComposeStyle style) {
+        return style == null || style.tone == null && TextUtils.isEmpty(style.to_lang) && !style.emojify;
+    }
+
+    private static boolean aiChatStylesEqual(TL_aicompose.inputAiComposeStyle a, TL_aicompose.inputAiComposeStyle b) {
+        if (isEmptyAiChatStyle(a) || isEmptyAiChatStyle(b)) return isEmptyAiChatStyle(a) == isEmptyAiChatStyle(b);
+        return a.emojify == b.emojify && TextUtils.equals(a.to_lang, b.to_lang) && TL_aicompose.InputAiComposeTone.equals(a.tone, b.tone);
+    }
+
+    /** Local state only (no request); posts aiChatStyleUpdated when it changed. */
+    private void putAiChatStyle(long dialogId, TL_aicompose.inputAiComposeStyle style) {
+        final SharedPreferences prefs = aiChatStylesPrefs();
+        if (isEmptyAiChatStyle(style)) style = null;
+        if (aiChatStylesEqual(aiChatStyles.get(dialogId), style)) return;
+        final SharedPreferences.Editor editor = prefs != null ? prefs.edit() : null;
+        if (style == null) {
+            aiChatStyles.remove(dialogId);
+            if (editor != null) {
+                editor.remove("" + dialogId);
+            }
+        } else {
+            aiChatStyles.put(dialogId, style);
+            if (editor != null) {
+                try {
+                    final SerializedData data = new SerializedData(style.getObjectSize());
+                    style.serializeToStream(data);
+                    editor.putString("" + dialogId, Utilities.bytesToHex(data.toByteArray()));
+                    data.cleanup();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        }
+        if (editor != null) {
+            editor.apply();
+        }
+        getNotificationCenter().postNotificationName(NotificationCenter.aiChatStyleUpdated, dialogId);
+    }
+
+    public void removeAiChatStyle(long dialogId) {
+        putAiChatStyle(dialogId, null);
+    }
+
+    /** Saves the style on the server (null / empty = reset); local state changes at once and reverts on an error. */
+    public void setAiChatStyle(long dialogId, TL_aicompose.inputAiComposeStyle style) {
+        if (DialogObject.isEncryptedDialog(dialogId)) return;
+        final TLRPC.InputPeer peer = getMessagesController().getInputPeer(dialogId);
+        if (peer == null) return;
+        final TL_aicompose.inputAiComposeStyle previous = getAiChatStyle(dialogId);
+        if (isEmptyAiChatStyle(style)) style = null;
+        if (aiChatStylesEqual(previous, style)) return;
+        putAiChatStyle(dialogId, style);
+        final TL_aicompose.setChatStyle req = new TL_aicompose.setChatStyle();
+        req.peer = peer;
+        req.style = style;
+        final TL_aicompose.inputAiComposeStyle sent = style;
+        getConnectionsManager().sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
+            if (err != null) {
+                FileLog.e("aicompose.setChatStyle failed: " + err.text);
+                if (aiChatStylesEqual(getAiChatStyle(dialogId), sent)) {
+                    putAiChatStyle(dialogId, previous); // nothing newer arrived meanwhile: back to what the server has
+                }
+            }
+        });
+    }
+
+    /**
+     * A draft from the server for (dialogId, threadId). Its ai_style is the chat's style; a draft of the main thread
+     * (threadId 0, incl. null = no draft) without one means the chat has no style.
+     */
+    public void processServerAiChatStyle(long dialogId, long threadId, TLRPC.DraftMessage draft) {
+        if (draft != null && draft.ai_style != null) {
+            putAiChatStyle(dialogId, draft.ai_style);
+        } else if (threadId == 0) {
+            putAiChatStyle(dialogId, null);
+        }
+    }
+
+    private void clearAiChatStyles() {
+        aiChatStyles.clear();
+        aiChatStylesLoaded = false;
+        clearAiChatStylesPrefs();
+    }
+
     private LongSparseArray<Integer> draftsFolderIds = new LongSparseArray<>();
     private LongSparseArray<LongSparseArray<TLRPC.DraftMessage>> drafts = new LongSparseArray<>();
     private LongSparseArray<LongSparseArray<TLRPC.Message>> draftMessages = new LongSparseArray<>();
@@ -8447,6 +8594,7 @@ public class MediaDataController extends BaseController {
         draftMessages.clear();
         draftsFolderIds.clear();
         draftsStorage.edit().clear().commit();
+        clearAiChatStyles();
         if (notify) {
             getMessagesController().sortDialogs(null);
             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
@@ -8635,9 +8783,12 @@ public class MediaDataController extends BaseController {
         }
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             try {
-                TL_bots.BotInfo botInfo = loadBotInfoInternal(uid, dialogId);
-                if (botInfo != null) {
+                TL_bots.BotInfo storedBotInfo = loadBotInfoInternal(uid, dialogId);
+                if (storedBotInfo != null) {
                     AndroidUtilities.runOnUIThread(() -> {
+                        // the network answer may have arrived while the database was being read
+                        final TL_bots.BotInfo loadedBotInfo = botInfos.get(uid + "_" + dialogId);
+                        final TL_bots.BotInfo botInfo = loadedBotInfo != null ? loadedBotInfo : storedBotInfo;
                         if (whenReceived != null) {
                             whenReceived.run(botInfo);
                         }
@@ -8826,15 +8977,15 @@ public class MediaDataController extends BaseController {
         if (ringtoneDataStore.contains(document.id)) {
             return true;
         }
-        if (document.size > MessagesController.getInstance(currentAccount).ringtoneSizeMax) {
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR_SUBTITLE, LocaleController.formatString("TooLargeError", R.string.TooLargeError), LocaleController.formatString("ErrorRingtoneSizeTooBig", R.string.ErrorRingtoneSizeTooBig, (MessagesController.getInstance(UserConfig.selectedAccount).ringtoneSizeMax / 1024)));
+        if (document.size > MessagesController.getInstance(currentAccount).config.ringtoneSizeMax.get()) {
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR_SUBTITLE, LocaleController.formatString("TooLargeError", R.string.TooLargeError), LocaleController.formatString("ErrorRingtoneSizeTooBig", R.string.ErrorRingtoneSizeTooBig, (MessagesController.getInstance(UserConfig.selectedAccount).config.ringtoneSizeMax.get() / 1024)));
             return false;
         }
         for (int a = 0; a < document.attributes.size(); a++) {
             TLRPC.DocumentAttribute attribute = document.attributes.get(a);
             if (attribute instanceof TLRPC.TL_documentAttributeAudio) {
-                if (attribute.duration > MessagesController.getInstance(currentAccount).ringtoneDurationMax) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR_SUBTITLE, LocaleController.formatString("TooLongError", R.string.TooLongError), LocaleController.formatString("ErrorRingtoneDurationTooLong", R.string.ErrorRingtoneDurationTooLong, MessagesController.getInstance(UserConfig.selectedAccount).ringtoneDurationMax));
+                if (attribute.duration > MessagesController.getInstance(currentAccount).config.ringtoneDurationMax.get()) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR_SUBTITLE, LocaleController.formatString("TooLongError", R.string.TooLongError), LocaleController.formatString("ErrorRingtoneDurationTooLong", R.string.ErrorRingtoneDurationTooLong, MessagesController.getInstance(UserConfig.selectedAccount).config.ringtoneDurationMax.get()));
                     return false;
                 }
             }
@@ -9429,7 +9580,8 @@ public class MediaDataController extends BaseController {
                 }
             }
             for (int i = 0; i < len; ++i) {
-                String emoji = result.get(i).emoji;
+                // installed packs keep emoticons without U+FE0F, so match ignoring variation selectors
+                String emoji = result.get(i).emoji == null ? null : result.get(i).emoji.replace("\uFE0F", "");
                 if (TextUtils.isEmpty(emoji)) {
                     continue;
                 }
@@ -9442,7 +9594,7 @@ public class MediaDataController extends BaseController {
                                 TLRPC.Document document = AnimatedEmojiDrawable.findDocument(currentAccount, documentId);
                                 String emoticon = MessageObject.findAnimatedEmojiEmoticon(document, null);
                                 if (document != null &&
-                                    emoticon != null && emoticon.contains(emoji) &&
+                                    emoticon != null && emoticon.replace("\uFE0F", "").contains(emoji) &&
                                     (isPremium || MessageObject.isFreeEmoji(document)) &&
                                     !foundEmojis.contains(document.id)
                                 ) {
@@ -9463,7 +9615,7 @@ public class MediaDataController extends BaseController {
                         if (set != null && set.packs != null) {
                             for (int k = 0; k < set.packs.size(); ++k) {
                                 TLRPC.TL_stickerPack pack = set.packs.get(k);
-                                if (pack != null && pack.emoticon != null && pack.emoticon.contains(emoji)) {
+                                if (pack != null && pack.emoticon != null && pack.emoticon.replace("\uFE0F", "").contains(emoji)) {
                                     for (int d = 0; d < pack.documents.size(); ++d) {
                                         long documentId = pack.documents.get(d);
                                         TLRPC.Document document = null;
@@ -9499,7 +9651,7 @@ public class MediaDataController extends BaseController {
                                         }
                                     }
 
-                                    if (attribute != null && !TextUtils.isEmpty(attribute.alt) && attribute.alt.contains(emoji) && (isPremium || attribute.free || set.set != null && set.set.short_name != null && set.set.short_name.equals(topicIconsName))) {
+                                    if (attribute != null && !TextUtils.isEmpty(attribute.alt) && attribute.alt.replace("\uFE0F", "").contains(emoji) && (isPremium || attribute.free || set.set != null && set.set.short_name != null && set.set.short_name.equals(topicIconsName))) {
                                         if (!foundEmojis.contains(document.id)) {
                                             foundEmojis.add(document.id);
                                             animatedEmoji.add(document);
@@ -9538,7 +9690,7 @@ public class MediaDataController extends BaseController {
                                     }
                                 }
 
-                                if (attribute != null && !TextUtils.isEmpty(attribute.alt) && attribute.alt.contains(emoji) && (isPremium || attribute.free || set.set != null && set.set.short_name != null && set.set.short_name.equals(topicIconsName))) {
+                                if (attribute != null && !TextUtils.isEmpty(attribute.alt) && attribute.alt.replace("\uFE0F", "").contains(emoji) && (isPremium || attribute.free || set.set != null && set.set.short_name != null && set.set.short_name.equals(topicIconsName))) {
                                     if (!foundEmojis.contains(document.id)) {
                                         foundEmojis.add(document.id);
                                         animatedEmoji.add(document);

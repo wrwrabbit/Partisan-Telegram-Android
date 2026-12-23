@@ -58,6 +58,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.AudioVisualizerDrawable;
@@ -287,6 +288,9 @@ public class SecretVoicePlayer extends Dialog {
             hintView.setTranslationX(AndroidUtilities.lerp(tx, dtx, openProgress));
             hintView.setTranslationY(AndroidUtilities.lerp(ty, dty, openProgress));
         }
+        if (textureView != null) {
+            containerView.invalidate();
+        }
     }
 
     private Theme.ResourcesProvider resourcesProvider;
@@ -354,6 +358,7 @@ public class SecretVoicePlayer extends Dialog {
                 private boolean setRect = false;
                 final RectF fromRect = new RectF();
                 final RectF toRect = new RectF();
+                final RectF lastRect = new RectF();
 
                 private RadialGradient radialGradient;
                 private Paint radialPaint;
@@ -376,6 +381,11 @@ public class SecretVoicePlayer extends Dialog {
                         }
 
                         AndroidUtilities.lerp(fromRect, toRect, openProgress, rect);
+                        if (!lastRect.equals(rect)) {
+                            // textureView is drawn by containerView before this cell, using rect
+                            lastRect.set(rect);
+                            containerView.invalidate();
+                        }
                         setImageCoords(rect.left, rect.top, rect.width(), rect.height());
                         getPhotoImage().setRoundRadius((int) rect.width());
 
@@ -589,6 +599,7 @@ public class SecretVoicePlayer extends Dialog {
                     AndroidUtilities.runOnUIThread(() -> {
                         renderedFirstFrame = true;
                         myCell.invalidate();
+                        containerView.invalidate();
                     });
                 }
             });
@@ -762,7 +773,7 @@ public class SecretVoicePlayer extends Dialog {
             backDialog.show();
             TextView button = (TextView) backDialog.getButton(DialogInterface.BUTTON_NEGATIVE);
             if (button != null) {
-                button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
+                ThemeBind.textColor(button, Theme.key_text_RedBold);
             }
             return;
         }

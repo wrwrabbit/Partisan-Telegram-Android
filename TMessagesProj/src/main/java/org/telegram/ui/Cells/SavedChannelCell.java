@@ -68,6 +68,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -109,12 +110,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Stack;
 
-public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvider.AvatarOverlaysView {
+public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvider.AvatarOverlaysView, Theme.Colorable {
 
     public boolean collapsed;
     public float rightFragmentOffset;
@@ -422,8 +424,55 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
         return currentDialogId;
     }
 
+    @Override
+    public void updateColors() {
+        try {
+            if (!isAttachedToWindow() || currentDialogId == 0) {
+                return;
+            }
+            update(0);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    @Override
+    public void addColorKeys(HashSet<Integer> colors) {
+        colors.add(Theme.key_chats_nameArchived);
+        colors.add(Theme.key_chats_message_threeLines);
+        colors.add(Theme.key_chats_message);
+        colors.add(Theme.key_chats_attachMessage);
+        colors.add(Theme.key_chats_name);
+        colors.add(Theme.key_chats_draft);
+        colors.add(Theme.key_chats_actionMessage);
+        colors.add(Theme.key_chats_nameMessage);
+        colors.add(Theme.key_windowBackgroundWhiteGrayText);
+        colors.add(Theme.key_windowBackgroundWhite);
+        colors.add(Theme.key_checkboxCheck);
+        colors.add(Theme.key_chats_archivePinBackground);
+        colors.add(Theme.key_chats_archiveBackground);
+        colors.add(Theme.key_dialogSwipeRemove);
+        colors.add(Theme.key_chats_pinnedOverlay);
+        colors.add(Theme.key_chats_secretName);
+        colors.add(Theme.key_chats_nameMessageArchived_threeLines);
+        colors.add(Theme.key_chats_nameMessage_threeLines);
+        colors.add(Theme.key_chats_nameMessageArchived);
+        colors.add(Theme.key_chats_messageArchived);
+        colors.add(Theme.key_chats_verifiedBackground);
+        colors.add(Theme.key_featuredStickers_addButton);
+        colors.add(Theme.key_featuredStickers_buttonText);
+        colors.add(Theme.key_chats_unreadCounterMuted);
+        colors.add(Theme.key_chats_unreadCounter);
+        colors.add(Theme.key_premiumGradient1);
+        colors.add(Theme.key_premiumGradient2);
+        colors.add(Theme.key_chats_onlineCircle);
+        colors.add(Theme.key_topics_unreadCounterMuted);
+        colors.add(Theme.key_topics_unreadCounter);
+        colors.add(Theme.key_chats_unreadCounterText);
+    }
+
     public String getUsername() {
-        return chat != null ? chat.username : null;
+        return SavedChannelsController.getInstance(currentAccount).findSavedOrPrimaryUsername(chat);
     }
 
     public int getMessageId() {
@@ -1976,7 +2025,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
             canvas.save();
             canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
-            SpoilerEffect.layoutDrawMaybe(nameLayout, canvas);
+            nameLayout.draw(canvas);
             AnimatedEmojiSpan.drawAnimatedEmojis(canvas, nameLayout, animatedEmojiStackName, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(0, nameLayout.getPaint().getColor()));
             canvas.restore();
             if (nameLayoutEllipsizeByGradient && !nameLayoutFits) {
@@ -2024,11 +2073,14 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             }
 
             final int tpColor = timeLayout.getPaint().getColor();
-            final boolean updateTextColor = tpColor != timeTextPaint.getColor();
+            final int timeColor = timeTextPaint == Theme.dialogs_timePaint && resourcesProvider != null
+                    ? Theme.getColor(Theme.key_chats_date, resourcesProvider)
+                    : timeTextPaint.getColor();
+            final boolean updateTextColor = tpColor != timeColor;
             if (updateTextColor) {
-                timeLayout.getPaint().setColor(timeTextPaint.getColor());
+                timeLayout.getPaint().setColor(timeColor);
             }
-            SpoilerEffect.layoutDrawMaybe(timeLayout, canvas);
+            timeLayout.draw(canvas);
             if (updateTextColor) {
                 timeLayout.getPaint().setColor(tpColor);
             }
@@ -2050,7 +2102,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
             canvas.save();
             canvas.translate(messageNameLeft, messageNameTop);
             try {
-                SpoilerEffect.layoutDrawMaybe(messageNameLayout, canvas);
+                messageNameLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageNameLayout, animatedEmojiStack2, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(1, messageNameLayout.getPaint().getColor()));
             } catch (Exception e) {
                 FileLog.e(e);
@@ -2079,7 +2131,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                     try {
                         canvas.save();
                         SpoilerEffect.clipOutCanvas(canvas, spoilers);
-                        SpoilerEffect.layoutDrawMaybe(messageLayout, canvas);
+                        messageLayout.draw(canvas);
                         AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageLayout, animatedEmojiStack, -.075f, spoilers, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(2, messageLayout.getPaint().getColor()));
                         canvas.restore();
 
@@ -2092,7 +2144,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                         FileLog.e(e);
                     }
                 } else {
-                    SpoilerEffect.layoutDrawMaybe(messageLayout, canvas);
+                    messageLayout.draw(canvas);
                     AnimatedEmojiSpan.drawAnimatedEmojis(canvas, messageLayout, animatedEmojiStack, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(2, messageLayout.getPaint().getColor()));
                 }
                 messageLayout.getPaint().setAlpha(oldAlpha);
@@ -2192,7 +2244,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                 try {
                     canvas.save();
                     SpoilerEffect.clipOutCanvas(canvas, spoilers2);
-                    SpoilerEffect.layoutDrawMaybe(buttonLayout, canvas);
+                    buttonLayout.draw(canvas);
                     AnimatedEmojiSpan.drawAnimatedEmojis(canvas, buttonLayout, animatedEmojiStack3, -.075f, spoilers2, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(3, buttonLayout.getPaint().getColor()));
                     canvas.restore();
 
@@ -2205,7 +2257,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                     FileLog.e(e);
                 }
             } else {
-                SpoilerEffect.layoutDrawMaybe(buttonLayout, canvas);
+                buttonLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, buttonLayout, animatedEmojiStack3, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(3, buttonLayout.getPaint().getColor()));
             }
             canvas.restore();
@@ -3255,10 +3307,11 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
         public int lastKnownTypingType;
         boolean waitngNewMessageFroTypingAnimation = false;
         long startWaitingTime;
+        String lastDrawnTitle;
 
 
         public boolean update() {
-            CharSequence currentTitle = SavedChannelCell.this.nameLayout != null ? SavedChannelCell.this.nameLayout.getText() : null;
+            String currentTitle = chat != null ? chat.title : null;
             int messageHash = message == null ? 0 : message.getId() + message.hashCode();
             Integer printingType = null;
 
@@ -3285,6 +3338,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                     lastDrawnMessageId == messageHash &&
                     lastDrawnTranslated == translated &&
                     lastDrawnDialogId == currentDialogId &&
+                    Objects.equals(lastDrawnTitle, currentTitle) &&
                     Objects.equals(lastDrawnPrintingType, printingType) &&
                     lastTopicsCount == topicCount &&
                     lastDrawnPinned == drawPin &&
@@ -3314,6 +3368,7 @@ public class SavedChannelCell extends BaseCell implements StoriesListPlaceProvid
                 lastKnownTypingType = printingType;
             }
             lastDrawnDialogId = currentDialogId;
+            lastDrawnTitle = currentTitle;
             lastDrawnMessageId = messageHash;
             lastDrawnPrintingType = printingType;
             lastDrawnSizeHash = sizeHash;

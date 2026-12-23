@@ -7,6 +7,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.appmigration.TgnetKeyMigrationReceiver;
+import org.telegram.messenger.partisan.deferredactions.DeleteAccountFilesDeferredAction;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionEncryptionKeyStore.KeyType;
 import org.telegram.tgnet.ConnectionsManager;
 
@@ -45,8 +46,9 @@ public class FileProtectionTgnetEncryption {
             return;
         }
         clearLoginMarkerIfActivated(account);
-        boolean encryptionEnabled = FileProtectionUtils.authTokenEncryptionEnabledByConfig(account);
+        boolean encryptionEnabled = FileProtectionUtils.shouldEncryptAuthToken(account);
         if (!encryptionEnabled && !isConfigFileEncrypted(account)) {
+            deleteEncryptedEngineConfigIfPresent(account);
             deleteStaleKeyBlob(account);
             configKeyStates.put(account, ConfigKeyState.READY);
             updateUnreadableLaunchCount(account, ConfigKeyState.READY);
@@ -60,31 +62,35 @@ public class FileProtectionTgnetEncryption {
         if (state != ConfigKeyState.READY) {
             PartisanLog.e("FileProtectionTgnetEncryption: account " + account + " config key state is " + state);
         }
-        ConnectionsManager.native_setTgnetConfigKey(account, key, needEncryptOnWrite(state, key, encryptionEnabled));
+        boolean keepEncrypted = FileProtectionUtils.shouldKeepExistingTgnetEncrypted(account);
+        ConnectionsManager.native_setTgnetConfigKey(account, key, needEncryptOnWrite(account, state, key, keepEncrypted));
     }
 
-    public static synchronized void prepareSlotForLogin(int account) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
-                || UserConfig.getInstance(account).isClientActivated()
-                || isLoginInProgress(account)) {
-            return;
+    public static void prepareSlotForLogin(int account) {
+        DeleteAccountFilesDeferredAction.flushBeforeLoginIfPending(account);
+        synchronized (FileProtectionTgnetEncryption.class) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                    || UserConfig.getInstance(account).isClientActivated()
+                    || isLoginInProgress(account)) {
+                return;
+            }
+            if (!FileProtectionUtils.isAuthTokenEncryptionEnabledInSettings(account)) {
+                // Native may still hold the logged-out account's key, whose blob is deleted on logout
+                configKeyStates.put(account, ConfigKeyState.READY);
+                ConnectionsManager.native_applyTgnetConfigKey(account, null, false);
+                return;
+            }
+            // Keeps the key loading if the app restarts before the login completes
+            UserConfig.getInstance(account).getPreferences().edit().putBoolean(LOGIN_IN_PROGRESS, true).commit();
+            FileProtectionEncryptionKeyStore.deleteKey(KeyType.AUTH_TOKEN, account);
+            byte[] key = FileProtectionEncryptionKeyStore.getOrCreateKey(KeyType.AUTH_TOKEN, account);
+            ConfigKeyState state = resolveConfigKeyState(account, key, true);
+            configKeyStates.put(account, state);
+            if (state != ConfigKeyState.READY) {
+                PartisanLog.e("FileProtectionTgnetEncryption: account " + account + " config key state before login is " + state);
+            }
+            ConnectionsManager.native_applyTgnetConfigKeyAndResetAuthKeys(account, key, needEncryptOnWrite(account, state, key, true));
         }
-        if (!FileProtectionUtils.authTokenEncryptionEnabledForSlot(account)) {
-            // Native may still hold the logged-out account's key, whose blob is deleted on logout
-            configKeyStates.put(account, ConfigKeyState.READY);
-            ConnectionsManager.native_applyTgnetConfigKey(account, null, false);
-            return;
-        }
-        // Keeps the key loading if the app restarts before the login completes
-        UserConfig.getInstance(account).getPreferences().edit().putBoolean(LOGIN_IN_PROGRESS, true).commit();
-        FileProtectionEncryptionKeyStore.deleteKey(KeyType.AUTH_TOKEN, account);
-        byte[] key = FileProtectionEncryptionKeyStore.getOrCreateKey(KeyType.AUTH_TOKEN, account);
-        ConfigKeyState state = resolveConfigKeyState(account, key, true);
-        configKeyStates.put(account, state);
-        if (state != ConfigKeyState.READY) {
-            PartisanLog.e("FileProtectionTgnetEncryption: account " + account + " config key state before login is " + state);
-        }
-        ConnectionsManager.native_applyTgnetConfigKeyAndResetAuthKeys(account, key, needEncryptOnWrite(state, key, true));
     }
 
     public static synchronized void clearLoginMarkerIfNotActivated(int account) {
@@ -113,14 +119,22 @@ public class FileProtectionTgnetEncryption {
     }
 
     // Detected the way native Config::readConfig does: an encrypted file starts with a marker >= 0x40000000,
-    // a plaintext one with the payload size. A leftover .bak replaces tgnet.dat when native opens the config.
+    // a plaintext one with the payload size. A leftover .bak replaces the main file when native opens the config.
     private static boolean isConfigFileEncrypted(int account) {
+        return isConfigFileEncrypted(getConfigDir(account), "tgnet.dat");
+    }
+
+    private static File getConfigDir(int account) {
         File configDir = ApplicationLoader.getFilesDirFixed();
         if (account != 0) {
             configDir = new File(configDir, "account" + account);
         }
-        File configFile = new File(configDir, "tgnet.dat");
-        File backupFile = new File(configDir, "tgnet.dat.bak");
+        return configDir;
+    }
+
+    private static boolean isConfigFileEncrypted(File configDir, String fileName) {
+        File configFile = new File(configDir, fileName);
+        File backupFile = new File(configDir, fileName + ".bak");
         File effectiveFile = backupFile.exists() ? backupFile : configFile;
         if (!effectiveFile.exists()) {
             return false;
@@ -131,11 +145,19 @@ public class FileProtectionTgnetEncryption {
                 return false;
             }
         } catch (Exception e) {
-            PartisanLog.e("FileProtectionTgnetEncryption: failed to read the tgnet.dat header, treating it as encrypted", e);
+            PartisanLog.e("FileProtectionTgnetEncryption: failed to read the " + fileName + " header, treating it as encrypted", e);
             return true;
         }
         long marker = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xFFFFFFFFL;
         return marker >= CONFIG_ENCRYPTION_MARKER_MIN;
+    }
+
+    private static void deleteEncryptedEngineConfigIfPresent(int account) {
+        File configDir = getConfigDir(account);
+        if (isConfigFileEncrypted(configDir, "tgnet_engine.dat")) {
+            new File(configDir, "tgnet_engine.dat").delete();
+            new File(configDir, "tgnet_engine.dat.bak").delete();
+        }
     }
 
     private static void deleteStaleKeyBlob(int account) {
@@ -167,7 +189,7 @@ public class FileProtectionTgnetEncryption {
         }
     }
 
-    private static boolean needEncryptOnWrite(ConfigKeyState state, byte[] key, boolean encryptionEnabled) {
+    private static boolean needEncryptOnWrite(int account, ConfigKeyState state, byte[] key, boolean keepEncrypted) {
         switch (state) {
             case EXISTING_KEY_UNREADABLE:
                 // There is no key, but tgnet.dat may be encrypted with it. Native skips every write
@@ -178,7 +200,11 @@ public class FileProtectionTgnetEncryption {
                 // session from persisting. The user chooses which of the two they prefer.
                 return !FileProtectionSettings.storeAuthTokenUnencryptedWhenKeyUnavailable.get().orElse(false);
             default:
-                return key != null && encryptionEnabled;
+                if (!FileProtectionUtils.isSlotInUse(account)) {
+                    // Inactive slot with an encrypted tgnet.dat pending cleanup: never rewrite plaintext.
+                    return true;
+                }
+                return key != null && keepEncrypted;
         }
     }
 

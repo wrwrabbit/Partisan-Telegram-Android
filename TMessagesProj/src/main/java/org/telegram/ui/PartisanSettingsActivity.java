@@ -11,9 +11,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionActivity;
 import org.telegram.messenger.partisan.fileprotection.FileProtectionUtils;
 import org.telegram.messenger.partisan.Utils;
@@ -22,6 +24,7 @@ import org.telegram.messenger.partisan.appmigration.AppMigrator;
 import org.telegram.messenger.partisan.appmigration.AppMigratorPreferences;
 import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.messenger.partisan.ui.DangerousSettingSwitcher;
+import org.telegram.messenger.partisan.ui.GeneralSettingsFragment;
 import org.telegram.messenger.partisan.ui.OnScreenLockActionFragment;
 import org.telegram.messenger.partisan.ui.PartisanTelegramSettingsLocationFragment;
 import org.telegram.messenger.partisan.verification.VerificationRepository;
@@ -92,6 +95,12 @@ public class PartisanSettingsActivity extends BaseFragment {
     private int clearCacheOnLockDetailRow;
     private int protectPtelegramSettingsRow;
     private int protectPtelegramSettingsDetailRow;
+    private int blockHtmlMessagesRow;
+    private int blockHtmlMessagesDetailRow;
+    private int partisanUnsupportedMediaRow;
+    private int partisanUnsupportedMediaDetailRow;
+    private int showNewsTabRow;
+    private int showNewsTabDetailRow;
 
     private final boolean ptelegramSettingsMode;
 
@@ -254,6 +263,21 @@ public class PartisanSettingsActivity extends BaseFragment {
                 SharedConfig.protectPtelegramSettings = !SharedConfig.protectPtelegramSettings;
                 SharedConfig.saveConfig();
                 ((TextCheckCell) view).setChecked(SharedConfig.protectPtelegramSettings);
+            } else if (position == blockHtmlMessagesRow) {
+                boolean newValue = !PartisanTelegramSettings.blockHtmlMessages.get().orElse(true);
+                HtmlMessageBlocker.setBlocked(newValue);
+                ((TextCheckCell) view).setChecked(newValue);
+            } else if (position == partisanUnsupportedMediaRow) {
+                boolean newValue = !PartisanTelegramSettings.showPartisanUnsupportedMediaText.get().orElse(true);
+                PartisanTelegramSettings.showPartisanUnsupportedMediaText.set(newValue);
+                Utils.updateMessagesPreview();
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.htmlMessagesBlockStateChanged);
+                ((TextCheckCell) view).setChecked(newValue);
+            } else if (position == showNewsTabRow) {
+                boolean newValue = !PartisanTelegramSettings.showNewsTab.get().orElse(true);
+                PartisanTelegramSettings.showNewsTab.set(newValue);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.newsTabStateChanged);
+                ((TextCheckCell) view).setChecked(newValue);
             }
         });
 
@@ -291,6 +315,9 @@ public class PartisanSettingsActivity extends BaseFragment {
         partisanTelegramSettingsPositionRow = partisanTelegramSettingsPositionDetailRow = -1;
         clearCacheOnLockRow = clearCacheOnLockDetailRow = -1;
         protectPtelegramSettingsRow = protectPtelegramSettingsDetailRow = -1;
+        blockHtmlMessagesRow = blockHtmlMessagesDetailRow = -1;
+        partisanUnsupportedMediaRow = partisanUnsupportedMediaDetailRow = -1;
+        showNewsTabRow = showNewsTabDetailRow = -1;
 
         if (AppMigrator.isNewerPtgInstalled(ApplicationLoader.applicationContext, false)
                 || AppMigratorPreferences.isMigrationToMaskedPtg()) {
@@ -358,6 +385,14 @@ public class PartisanSettingsActivity extends BaseFragment {
         if (!ptelegramSettingsMode) {
             protectPtelegramSettingsRow = rowCount++;
             protectPtelegramSettingsDetailRow = rowCount++;
+            blockHtmlMessagesRow = rowCount++;
+            blockHtmlMessagesDetailRow = rowCount++;
+            partisanUnsupportedMediaRow = rowCount++;
+            partisanUnsupportedMediaDetailRow = rowCount++;
+            if (GeneralSettingsFragment.isNewsFeedAvailableForAnyAccount()) {
+                showNewsTabRow = rowCount++;
+                showNewsTabDetailRow = rowCount++;
+            }
         }
     }
 
@@ -382,7 +417,10 @@ public class PartisanSettingsActivity extends BaseFragment {
                     && position != fileProtectionDetailRow && position != voiceChangeDetailRow
                     && position != transferDataToOtherPtgDetailRow && position != partisanTelegramSettingsPositionDetailRow
                     && position != clearCacheOnLockDetailRow
-                    && position != protectPtelegramSettingsDetailRow;
+                    && position != protectPtelegramSettingsDetailRow
+                    && position != blockHtmlMessagesDetailRow
+                    && position != partisanUnsupportedMediaDetailRow
+                    && position != showNewsTabDetailRow;
         }
 
         @Override
@@ -461,6 +499,15 @@ public class PartisanSettingsActivity extends BaseFragment {
                     } else if (position == protectPtelegramSettingsRow) {
                         textCell.setTextAndCheck(LocaleController.getString(R.string.ProtectPartisanSettings),
                                 SharedConfig.protectPtelegramSettings, false);
+                    } else if (position == blockHtmlMessagesRow) {
+                        textCell.setTextAndCheck(LocaleController.getString(R.string.BlockHtmlMessages),
+                                PartisanTelegramSettings.blockHtmlMessages.get().orElse(true), false);
+                    } else if (position == partisanUnsupportedMediaRow) {
+                        textCell.setTextAndCheck(LocaleController.getString(R.string.PartisanUnsupportedMediaSetting),
+                                PartisanTelegramSettings.showPartisanUnsupportedMediaText.get().orElse(true), false);
+                    } else if (position == showNewsTabRow) {
+                        textCell.setTextAndCheck(LocaleController.getString(R.string.ShowNewsTab),
+                                PartisanTelegramSettings.showNewsTab.get().orElse(true), false);
                     }
                     break;
                 }
@@ -528,6 +575,15 @@ public class PartisanSettingsActivity extends BaseFragment {
                         cell.setBackgroundDrawable(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     } else if (position == protectPtelegramSettingsDetailRow) {
                         cell.setText(LocaleController.getString(R.string.ProtectPartisanSettingsInfo));
+                        cell.setBackgroundDrawable(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                    } else if (position == blockHtmlMessagesDetailRow) {
+                        cell.setText(LocaleController.getString(R.string.BlockHtmlMessagesInfo));
+                        cell.setBackgroundDrawable(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                    } else if (position == partisanUnsupportedMediaDetailRow) {
+                        cell.setText(LocaleController.getString(R.string.PartisanUnsupportedMediaSettingInfo));
+                        cell.setBackgroundDrawable(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                    } else if (position == showNewsTabDetailRow) {
+                        cell.setText(LocaleController.getString(R.string.ShowNewsTabInfo));
                         cell.setBackgroundDrawable(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     }
                     break;
@@ -607,7 +663,8 @@ public class PartisanSettingsActivity extends BaseFragment {
                     || position == showCallButtonRow
                     || position == isDeleteMessagesForAllByDefaultRow || position == marketIconsRow
                     || position == confirmDangerousActionRow || position == clearCacheOnLockRow
-                    || position == protectPtelegramSettingsRow) {
+                    || position == protectPtelegramSettingsRow || position == blockHtmlMessagesRow
+                    || position == partisanUnsupportedMediaRow || position == showNewsTabRow) {
                 return 0;
             } else if (position == versionDetailRow || position == idDetailRow || position == disableAvatarDetailRow
                     || position == renameChatDetailRow || position == deleteMyMessagesDetailRow
@@ -619,7 +676,8 @@ public class PartisanSettingsActivity extends BaseFragment {
                     || position == confirmDangerousActionDetailRow || position == fileProtectionDetailRow
                     || position == voiceChangeDetailRow || position == transferDataToOtherPtgDetailRow
                     || position == partisanTelegramSettingsPositionDetailRow || position == clearCacheOnLockDetailRow
-                    || position == protectPtelegramSettingsDetailRow) {
+                    || position == protectPtelegramSettingsDetailRow || position == blockHtmlMessagesDetailRow
+                    || position == partisanUnsupportedMediaDetailRow || position == showNewsTabDetailRow) {
                 return 1;
             } else if (position == onScreenLockActionRow || position == fileProtectionRow || position == transferDataToOtherPtgRow || position == savedChannelsRow
                     || position == partisanTelegramSettingsPositionRow || position == voiceChangeRow) {

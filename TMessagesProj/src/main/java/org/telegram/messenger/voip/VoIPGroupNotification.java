@@ -144,7 +144,7 @@ public class VoIPGroupNotification {
             }
             return;
         }
-        if (MessagesController.getInstance(account).callRequestsDisabled) return;
+        if (MessagesController.getInstance(account).config.callRequestsDisabled.get()) return;
         if (ignoreCalls != null && ignoreCalls.contains(msg_id))
             return;
 
@@ -268,6 +268,7 @@ public class VoIPGroupNotification {
                 0,
                 new Intent(context, LaunchActivity.class)
                     .setAction("voip_answer")
+                    .putExtra(LaunchActivity.EXTRA_VOIP_ANSWER_TOKEN, LaunchActivity.VOIP_ANSWER_TOKEN)
                     .putExtra("group_call_invite_msg_id", msg_id)
                     .putExtra("currentAccount", account),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT

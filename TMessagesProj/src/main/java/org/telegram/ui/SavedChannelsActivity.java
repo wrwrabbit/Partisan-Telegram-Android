@@ -74,6 +74,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.partisan.SavedChannelsController;
 import org.telegram.messenger.partisan.SavedChannelsDataCache;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
@@ -90,6 +91,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Adapters.SavedChannelsAdapter;
 import org.telegram.ui.Cells.AnimatedStatusView;
@@ -114,15 +116,13 @@ import org.telegram.ui.Components.DialogsActivityTopPanelLayout;
 import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
-import org.telegram.ui.Components.blur3.RenderNodeWithHash;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
-import org.telegram.ui.Components.blur3.capture.IBlur3Hash;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
+import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
-import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.inset.WindowInsetsStateHolder;
 import org.telegram.ui.Stars.StarGiftSheet;
 import org.telegram.ui.Stars.StarsController;
@@ -152,7 +152,10 @@ import org.telegram.ui.Components.UndoView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+
+import me.vkryl.core.BitwiseUtils;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -250,7 +253,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         @Override
         public void setTranslationY(float translationY) {
             if (getTranslationY() != translationY) {
-                blur3_InvalidateBlur();
+                glassEngine.invalidate();
             }
             super.setTranslationY(translationY);
         }
@@ -259,7 +262,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         public void setTranslationX(float translationX) {
             if (getTranslationX() != translationX) {
                 super.setTranslationX(translationX);
-                blur3_InvalidateBlur();
+                glassEngine.invalidate();
             }
         }
 
@@ -381,12 +384,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             super(context);
         }
 
-        @Override
-        public void invalidateBlur() {
-            super.invalidateBlur();
-            blur3_InvalidateBlur();
-        }
-
         public int getActionBarFullHeight() {
             float h = actionBar.getHeight();
             return (int) h;
@@ -402,9 +399,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child == blurredView) {
                 return true;
-            }
-            if (SizeNotifierFrameLayout.drawingBlur) {
-                return super.drawChild(canvas, child, drawingTime);
             }
             boolean result;
             if (child == viewPage || child == topPanelLayout) {
@@ -442,9 +436,8 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             return result;
         }
 
-        @Override
-        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
+        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
+            if (!SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;
             }
@@ -465,7 +458,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         @Override
         protected void dispatchDraw(Canvas canvas) {
             if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
-                blur3_InvalidateBlur();
+                glassEngine.invalidate();
             }
 
             if (invalidateScrollY && progressToActionMode == 0) {
@@ -475,7 +468,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
                 RecyclerView.ViewHolder holder = recyclerView.findViewHolderForLayoutPosition(firstItemPosition);
                 if (holder != null) {
-                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - holder.itemView.getY();
+                    float visiblePartAfterScroll = recyclerView.getPaddingTop() - holder.itemView.getTop();
                     if (visiblePartAfterScroll >= 0) {
                         int maxScrollYOffset = 0;
                         float newTranslation = -visiblePartAfterScroll;
@@ -518,11 +511,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             if (!hasMainTabs) {
                 AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
             }
-        }
-
-        @Override
-        protected boolean invalidateOptimized() {
-            return true;
         }
 
         private boolean wasPortrait;
@@ -683,7 +671,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         }
     }
 
-    public static float viewOffset = 0.0f;
+    public float viewOffset = 0.0f;
 
     public class DialogsRecyclerView extends BlurredRecyclerView {
 
@@ -721,7 +709,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         }
 
         public void setViewsOffset(float viewOffset) {
-            SavedChannelsActivity.viewOffset = viewOffset;
+            SavedChannelsActivity.this.viewOffset = viewOffset;
             int n = getChildCount();
             for (int i = 0; i < n; i++) {
                 getChildAt(i).setTranslationY(viewOffset);
@@ -964,6 +952,9 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             int pos = parentPage.layoutManager.findFirstVisibleItemPosition();
             if (pos != RecyclerView.NO_POSITION && parentPage.itemTouchhelper.isIdle() && !parentPage.layoutManager.hasPendingScrollPosition() && parentPage.listView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING) {
                 RecyclerView.ViewHolder holder = parentPage.listView.findViewHolderForAdapterPosition(pos);
+                if (holder == null) {
+                    holder = parentPage.listView.findViewHolderForLayoutPosition(pos);
+                }
                 if (holder != null) {
                     int top = holder.itemView.getTop();
                     ignoreLayout = true;
@@ -1128,24 +1119,16 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             if (parentPage.isDefaultDialogType() && viewHolder.itemView instanceof SavedChannelCell) {
                 SavedChannelCell dialogCell = (SavedChannelCell) viewHolder.itemView;
                 long dialogId = dialogCell.getDialogId();
-                if (actionBar.isActionModeShowed(null)) {
+                if (actionBar.isActionModeShowed(null) || actionBar.isActionModeShowed(SAVED_CHANNEL_ACTION_MODE_TAG)) {
                     TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
                     if (!allowMoving || chat == null || !isChatPinned(chat)) {
                         return 0;
                     }
                     movingView = (SavedChannelCell) viewHolder.itemView;
-                    movingView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
-                } else if (actionBar.isActionModeShowed(SAVED_CHANNEL_ACTION_MODE_TAG)) {
-                    TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
-                    if (!allowMoving || chat == null || !isChatPinned(chat)) {
-                        return 0;
-                    }
-                    movingView = (SavedChannelCell) viewHolder.itemView;
-                    movingView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    ThemeBind.backgroundColor(movingView, Theme.key_windowBackgroundWhite, SavedChannelsActivity.this.getResourceProvider());
                     return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
                 } else {
-                    return makeMovementFlags(0, ItemTouchHelper.LEFT);
+                    return 0;
                 }
             }
             return 0;
@@ -1218,56 +1201,26 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     public SavedChannelsActivity(Bundle args) {
         super(args);
 
-        iBlur3SourceColor = new BlurredBackgroundSourceColor();
-        iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        iBlur3SourceColor = glassEngine.createThemedColorSource(() -> getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
-            iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
-            iBlur3SourceGlassFrosted.setupRenderer(new RenderNodeWithHash.Renderer() {
-                @Override
-                public void renderNodeCalculateHash(IBlur3Hash hash) {
-                    hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
-                    hash.add(SharedConfig.chatBlurEnabled());
 
-                }
+            iBlur3SourceGlass = new GlassSourceRenderNode(iBlur3SourceColor);
+            iBlur3SourceGlass.setUnderSource(iBlur3SourceColor);
+            iBlur3SourceGlass.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
 
-                @Override
-                public void renderNodeUpdateDisplayList(Canvas canvas) {
-                    final int width = fragmentView.getMeasuredWidth();
-                    final int height = fragmentView.getMeasuredHeight();
+            iBlur3SourceGlassFrosted = new GlassSourceRenderNode(null);
+            iBlur3SourceGlassFrosted.setUnderSource(iBlur3SourceColor);
+            iBlur3SourceGlassFrosted.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
 
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    if (SharedConfig.chatBlurEnabled()) {
-                        scrollableViewNoiseSuppressor.draw(canvas, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
-                    }
-                }
-            });
-
-            iBlur3SourceGlass = new BlurredBackgroundSourceRenderNode(null);
-            iBlur3SourceGlass.setupRenderer(new RenderNodeWithHash.Renderer() {
-                @Override
-                public void renderNodeCalculateHash(IBlur3Hash hash) {
-                    hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
-                    hash.add(SharedConfig.chatBlurEnabled());
-
-                }
-
-                @Override
-                public void renderNodeUpdateDisplayList(Canvas canvas) {
-                    final int width = fragmentView.getMeasuredWidth();
-                    final int height = fragmentView.getMeasuredHeight();
-
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                    if (SharedConfig.chatBlurEnabled()) {
-                        scrollableViewNoiseSuppressor.draw(canvas, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
-                    }
-                }
-            });
+            iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass);
+            iBlur3FactoryLiquidGlass.setLiquidGlassEffectAllowed(true);
+            iBlur3FactoryLiquidGlass.setOutset(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? dp(8) : dp(48));
 
             iBlur3FactoryFrostedLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted);
-            iBlur3FactoryFrostedLiquidGlass.setLiquidGlassEffectAllowed(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
-            iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass);
-            iBlur3FactoryLiquidGlass.setLiquidGlassEffectAllowed(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+            iBlur3FactoryFrostedLiquidGlass.setLiquidGlassEffectAllowed(true);
+            iBlur3FactoryFrostedLiquidGlass.setOutset(dp(48));
+
             iBlur3FactoryBlur = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted);
         } else {
             scrollableViewNoiseSuppressor = null;
@@ -1277,13 +1230,23 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
             iBlur3FactoryBlur = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         }
+
         iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
+
+        iBlur3FactoryLiquidGlass.setGlassEngine(glassEngine);
+        iBlur3FactoryFrostedLiquidGlass.setGlassEngine(glassEngine);
+        iBlur3FactoryBlur.setGlassEngine(glassEngine);
+        iBlur3FactoryFade.setGlassEngine(glassEngine);
     }
 
     private MainTabsActivityController mainTabsActivityController;
 
     public void setMainTabsActivityController(MainTabsActivityController controller) {
         mainTabsActivityController = controller;
+    }
+
+    public void invalidateGlass() {
+        glassEngine.invalidate();
     }
 
 
@@ -1306,10 +1269,10 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             requestPeerBotId = arguments.getLong("requestPeerBotId", 0);
         }
 
-        SharedConfig.loadProxyList();
         currentConnectionState = getConnectionsManager().getConnectionState();
 
         getNotificationCenter().addObserver(this, NotificationCenter.messagesDidLoad);
+        getNotificationCenter().addObserver(this, NotificationCenter.loadingMessagesFailed);
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded);
         getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().addObserver(this, NotificationCenter.openedChatChanged);
@@ -1321,19 +1284,10 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         getNotificationCenter().addObserver(this, NotificationCenter.topicsDidLoaded);
         getNotificationCenter().addObserver(this, NotificationCenter.reloadHints);
         getNotificationCenter().addObserver(this, NotificationCenter.didUpdateConnectionState);
-        getNotificationCenter().addObserver(this, NotificationCenter.needDeleteDialog);
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsUnreadReactionsCounterChanged);
 
         getNotificationCenter().addObserver(this, NotificationCenter.dialogTranslate);
         getNotificationCenter().addObserver(this, NotificationCenter.savedChannelAdded);
-
-        getMessagesController().getStoriesController().loadStories();
-
-        getContactsController().loadGlobalPrivacySetting();
-
-        if (getMessagesController().savedViewAsChats) {
-            getMessagesController().getSavedMessagesController().preloadDialogs(true);
-        }
 
         additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         return true;
@@ -1343,6 +1297,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         getNotificationCenter().removeObserver(this, NotificationCenter.messagesDidLoad);
+        getNotificationCenter().removeObserver(this, NotificationCenter.loadingMessagesFailed);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().removeObserver(this, NotificationCenter.openedChatChanged);
@@ -1354,13 +1309,33 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         getNotificationCenter().removeObserver(this, NotificationCenter.topicsDidLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.reloadHints);
         getNotificationCenter().removeObserver(this, NotificationCenter.didUpdateConnectionState);
-        getNotificationCenter().removeObserver(this, NotificationCenter.needDeleteDialog);
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadReactionsCounterChanged);
 
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogTranslate);
         getNotificationCenter().removeObserver(this, NotificationCenter.savedChannelAdded);
-        if (undoView[0] != null) {
-            undoView[0].hide(true, 0);
+        stopRefreshAnimation();
+        if (savedChannelsMainAdapter != null) {
+            savedChannelsMainAdapter.destroy();
+        }
+        if (actionBarColorAnimator != null) {
+            actionBarColorAnimator.cancel();
+            actionBarColorAnimator = null;
+        }
+        if (contactsAlphaAnimator != null) {
+            contactsAlphaAnimator.cancel();
+            contactsAlphaAnimator = null;
+        }
+        if (slideBackTransitionAnimator != null) {
+            slideBackTransitionAnimator.cancel();
+            slideBackTransitionAnimator = null;
+        }
+        if (viewPage != null && viewPage.updateListRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(viewPage.updateListRunnable);
+        }
+        for (int i = 0; i < undoView.length; i++) {
+            if (undoView[i] != null) {
+                undoView[i].hide(true, 0);
+            }
         }
         notificationsLocker.unlock();
         SuggestClearDatabaseBottomSheet.dismissDialog();
@@ -1407,10 +1382,10 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         };
         actionBar.setAllowOverlayTitle(true);
         actionBar.setUseContainerForTitles();
-        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSelector), false);
-        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), true);
-        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
-        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), true);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarDefaultSelector, getResourceProvider(), false);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarActionModeDefaultSelector, getResourceProvider(), true);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarDefaultIcon, getResourceProvider(), false);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider(), true);
         actionBar.createAdditionalSubTitleOverlayContainer();
         actionBar.getAdditionalSubTitleOverlayContainer().setTranslationX(dp(4));
         actionBar.getAdditionalSubTitleOverlayContainer().setTranslationY(-dp(3));
@@ -1475,12 +1450,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         ContentView contentView = new ContentView(context);
         fragmentView = contentView;
 
-        viewPositionWatcher = new ViewPositionWatcher(contentView);
-        iBlur3FactoryFrostedLiquidGlass.setSourceRootView(viewPositionWatcher, contentView);
-        iBlur3FactoryLiquidGlass.setSourceRootView(viewPositionWatcher, contentView);
-        iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
-        iBlur3FactoryBlur.setSourceRootView(viewPositionWatcher, contentView);
-
         final PointF tmpPoint = new PointF();
         iBlur3Capture = (canvas, position) -> {
             if (viewPage != null && viewPage.getVisibility() == View.VISIBLE && viewPage.getAlpha() > 0f) {
@@ -1498,7 +1467,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
-            viewPage.listView.addEdgeEffectListener(() -> viewPage.listView.postOnAnimation(this::blur3_InvalidateBlur));
+            glassEngine.addScrolledView(viewPage.listView);
             viewPage.scroller = new RecyclerListViewScroller(viewPage.listView);
             viewPage.listView.setAllowStopHeaveOperations(true);
             viewPage.listView.setAccessibilityEnabled(false);
@@ -1654,9 +1623,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                    if (contentView != null) {
-                        contentView.updateBlurContent();
-                    }
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
@@ -1692,9 +1658,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
                         if (fragmentView != null) {
                             fragmentView.invalidate();
                         }
-                    }
-                    if (fragmentView != null) {
-                        blur3_InvalidateBlur();
                     }
                     final int topIndex = 0;
                     final View topChild = viewPage.listView.getChildAt(topIndex);
@@ -1766,7 +1729,8 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         if (savedChannelsMainAdapter != null) {
             savedChannelsMainAdapter.loadChats();
             long cachedRefreshTime = SavedChannelsDataCache.getInstance(currentAccount).lastRefreshTime;
-            if (cachedRefreshTime == 0 || System.currentTimeMillis() - cachedRefreshTime >= 60_000) {
+            if (!savedChannelsMainAdapter.getChats().isEmpty()
+                    && (cachedRefreshTime == 0 || System.currentTimeMillis() - cachedRefreshTime >= 60_000)) {
                 doRefresh();
             }
         }
@@ -1831,7 +1795,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
         if (hasMainTabs) {
             actionBar.getTitlesContainer().setTranslationX(dp(4));
-            actionBar.setTitleColor(getThemedColor(Theme.key_telegram_color_dialogsLogo));
+            ThemeBind.actionBarTitleColor(actionBar, Theme.key_telegram_color_dialogsLogo, getResourceProvider());
         }
 
         blurredView = new View(context) {
@@ -1859,7 +1823,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             FilesMigrationService.checkBottomSheet(this);
         }
-        actionBar.setDrawBlurBackground(contentView);
+        actionBar.setDrawBlurBackground(((ContentView) fragmentView)::drawBlurRect);
 
         dialogsActivityStatusLayout = new DialogsActivityStatusLayout(context);
         // contentView.addView(dialogsActivityStatusLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
@@ -1872,6 +1836,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         checkUi_mainTabsVisible();
         checkUi_forwardCommentFieldVisible();
 
+        glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         return fragmentView;
     }
@@ -2169,7 +2134,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             blurredView.setVisibility(View.GONE);
             blurredView.setBackground(null);
         }
-        viewPage.dialogsAdapter.notifyDataSetChanged();
         getMediaDataController().checkStickers(MediaDataController.TYPE_EMOJI);
         final NotificationManager notificationManager = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
         viewPage.dialogsAdapter.resume();
@@ -2204,7 +2168,9 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         updateVisibleRows(0, false);
         checkUi_mainTabsVisible();
 
-        if (savedChannelsMainAdapter != null && System.currentTimeMillis() - SavedChannelsDataCache.getInstance(currentAccount).lastRefreshTime >= 60_000) {
+        if (savedChannelsMainAdapter != null
+                && !savedChannelsMainAdapter.getChats().isEmpty()
+                && System.currentTimeMillis() - SavedChannelsDataCache.getInstance(currentAccount).lastRefreshTime >= 60_000) {
             doRefresh();
         }
     }
@@ -2527,12 +2493,16 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             }
         }
         args.putLong("chat_id", -did);
+        args.putBoolean("is_saved_channel", true);
         if (message_id != 0) {
             args.putInt("message_id", message_id);
         }
 
         final ArrayList<String> dialogUsernameArray = new ArrayList<>();
-        dialogUsernameArray.add(cell.getUsername());
+        String previewUsername = cell.getUsername();
+        if (previewUsername != null) {
+            dialogUsernameArray.add(previewUsername);
+        }
 
         final ActionBarPopupWindow.ActionBarPopupWindowLayout[] previewMenu = new ActionBarPopupWindow.ActionBarPopupWindowLayout[1];
 
@@ -2544,7 +2514,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         ActionBarMenuSubItem deleteItem = new ActionBarMenuSubItem(getParentActivity(), false, true);
         deleteItem.setIconColor(getThemedColor(Theme.key_text_RedRegular));
         deleteItem.setTextColor(getThemedColor(Theme.key_text_RedBold));
-        deleteItem.setSelectorColor(Theme.multAlpha(getThemedColor(Theme.key_text_RedBold), .12f));
+        deleteItem.setSelectorColorKey(Theme.key_text_RedBold, .12f);
         deleteItem.setTextAndIcon(LocaleController.getString(R.string.Delete), R.drawable.msg_delete);
         deleteItem.setMinimumWidth(160);
         deleteItem.setOnClickListener(e -> {
@@ -2857,15 +2827,11 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     private boolean isSavedChannelPinned(String userName) {
-        return getUserConfig().pinnedSavedChannels.contains(userName);
+        return SavedChannelsController.getInstance(currentAccount).isPinned(userName);
     }
 
     private void pinSavedChannel(String userName, boolean pin) {
-        if (pin) {
-            getUserConfig().pinnedSavedChannels.add(userName);
-        } else {
-            getUserConfig().pinnedSavedChannels.remove(userName);
-        }
+        SavedChannelsController.getInstance(currentAccount).setPinned(userName, pin);
         getUserConfig().saveConfig(true);
         if (savedChannelsMainAdapter != null) {
             savedChannelsMainAdapter.fixChatPosition(userName);
@@ -2873,14 +2839,11 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     private boolean isChatPinned(TLRPC.Chat chat) {
-        if (chat == null || chat.username == null) {
-            return false;
-        }
-        return getUserConfig().pinnedSavedChannels.contains(chat.username);
+        return SavedChannelsController.getInstance(currentAccount).isPinned(chat);
     }
 
     private void performSelectedDialogsAction(List<String> selectedUsernames, int action) {
-        if (getParentActivity() == null) {
+        if (getParentActivity() == null || selectedUsernames == null || selectedUsernames.isEmpty()) {
             return;
         }
         if (action == pin) {
@@ -2898,16 +2861,15 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
+            hideActionMode(true);
         } else if (action == delete) {
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-            builder.setTitle(LocaleController.formatString(R.string.DeleteFewChatsTitle, LocaleController.formatPluralString("ChatsSelected", selectedDialogs.size())));
+            builder.setTitle(LocaleController.formatString(R.string.DeleteFewChatsTitle, LocaleController.formatPluralString("ChatsSelected", selectedUsernames.size())));
             builder.setMessage(LocaleController.getString(R.string.AreYouSureDeleteFewChats));
             builder.setPositiveButton(LocaleController.getString(R.string.Delete), (dialog1, which) -> {
                 if (savedChannelsMainAdapter != null) {
-                    UserConfig userConfig = getUserConfig();
-                    userConfig.savedChannels.removeAll(selectedUsernames);
-                    userConfig.pinnedSavedChannels.removeAll(selectedUsernames);
-                    userConfig.saveConfig(true);
+                    SavedChannelsController.getInstance(currentAccount).removeChannels(selectedUsernames);
+                    getUserConfig().saveConfig(true);
                     savedChannelsMainAdapter.removeItems(selectedUsernames);
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
                 }
@@ -2916,7 +2878,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
             showDialog(builder.create());
         }
-        hideActionMode(action != delete);
     }
 
     public void scrollToTop(boolean animated) {
@@ -3034,10 +2995,29 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.messagesDidLoad) {
-            long dialogId = (Long) args[0];
-            List<MessageObject> messages = (List<MessageObject>) args[2];
-            if (savedChannelsMainAdapter != null) {
+            int reqClassGuid = (Integer) args[10];
+            if (reqClassGuid == classGuid && savedChannelsMainAdapter != null) {
+                long dialogId = (Long) args[0];
+                List<MessageObject> messages = (List<MessageObject>) args[2];
                 savedChannelsMainAdapter.messagesDidLoad(dialogId, messages);
+            }
+        } else if (id == NotificationCenter.loadingMessagesFailed) {
+            int reqClassGuid = (Integer) args[0];
+            if (reqClassGuid == classGuid && savedChannelsMainAdapter != null) {
+                if (args.length > 1 && args[1] instanceof TLRPC.TL_messages_getHistory) {
+                    TLRPC.InputPeer peer = ((TLRPC.TL_messages_getHistory) args[1]).peer;
+                    if (peer instanceof TLRPC.TL_inputPeerChannel) {
+                        savedChannelsMainAdapter.messagesFailedToLoad(-((TLRPC.TL_inputPeerChannel) peer).channel_id);
+                    } else if (peer instanceof TLRPC.TL_inputPeerChat) {
+                        savedChannelsMainAdapter.messagesFailedToLoad(-((TLRPC.TL_inputPeerChat) peer).chat_id);
+                    } else if (peer instanceof TLRPC.TL_inputPeerUser) {
+                        savedChannelsMainAdapter.messagesFailedToLoad(((TLRPC.TL_inputPeerUser) peer).user_id);
+                    } else {
+                        savedChannelsMainAdapter.cancelPendingRefresh();
+                    }
+                } else {
+                    savedChannelsMainAdapter.cancelPendingRefresh();
+                }
             }
         } else if (id == NotificationCenter.topicsDidLoaded) {
             updateVisibleRows(0);
@@ -3085,51 +3065,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             int state = AccountInstance.getInstance(account).getConnectionsManager().getConnectionState();
             if (currentConnectionState != state) {
                 currentConnectionState = state;
-            }
-        } else if (id == NotificationCenter.needDeleteDialog) {
-            if (fragmentView == null) {
-                return;
-            }
-            long dialogId = (Long) args[0];
-            TLRPC.User user = (TLRPC.User) args[1];
-            TLRPC.Chat chat = (TLRPC.Chat) args[2];
-            boolean revoke;
-            boolean botBlock;
-            if (user != null && user.bot) {
-                revoke = false;
-                botBlock = (Boolean) args[3];
-            } else {
-                revoke = (Boolean) args[3];
-                botBlock = false;
-            }
-
-            Runnable deleteRunnable = () -> {
-                if (chat != null) {
-                    if (ChatObject.isNotInChat(chat)) {
-                        getMessagesController().deleteDialog(dialogId, 0, revoke);
-                    } else {
-                        getMessagesController().deleteParticipantFromChat(-dialogId, getMessagesController().getUser(getUserConfig().getClientUserId()), null, revoke, revoke);
-                    }
-                } else {
-                    getMessagesController().deleteDialog(dialogId, 0, revoke);
-                    if (user != null && user.bot && botBlock) {
-                        getMessagesController().blockPeer(user.id);
-                    }
-                }
-                getMessagesController().checkIfFolderEmpty(0);
-            };
-            createUndoView();
-            if (undoView[0] != null) {
-                if (!ChatObject.isForum(chat)) {
-                    UndoView undoView = getUndoView();
-                    if (undoView != null) {
-                        undoView.showWithAction(dialogId, revoke ? UndoView.ACTION_DELETE : UndoView.ACTION_LEAVE, deleteRunnable);
-                    }
-                } else {
-                    deleteRunnable.run();
-                }
-            } else {
-                deleteRunnable.run();
             }
         } else if (id == NotificationCenter.dialogTranslate) {
             long dialogId = (long) args[0];
@@ -3302,54 +3237,128 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     @Override
+    public void onThemeColorsChanged() {
+        try {
+            super.onThemeColorsChanged();
+            actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            cellDelegateThemeColors();
+            updateExtraThemeColors();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void updateExtraThemeColors() {
+        try {
+            if (selectedDialogsCountTextView != null) {
+                selectedDialogsCountTextView.setTextColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon));
+            }
+            if (actionBar != null && actionBar.isActionModeShowed()) {
+                actionBar.setActionModeOverrideColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
+            if (viewPage != null && viewPage.listView != null) {
+                viewPage.listView.setGlowColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void cellDelegateThemeColors() {
+        if (actionBar != null) {
+            actionBar.setPopupBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground), true);
+            actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false, true);
+            actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), true, true);
+            actionBar.setPopupItemsSelectorColor(getThemedColor(Theme.key_dialogButtonSelector), true);
+            actionBar.updateColors();
+        }
+        if (filterOptions != null) {
+            filterOptions.updateColors();
+        }
+        if (blurredView != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                final int blurredColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 100);
+                if (blurredView.getForeground() instanceof ColorDrawable) {
+                    if (((ColorDrawable) blurredView.getForeground()).getColor() != blurredColor) {
+                        ((ColorDrawable) blurredView.getForeground()).setColor(blurredColor);
+                    }
+                } else {
+                    blurredView.setForeground(new ColorDrawable(blurredColor));
+                }
+            }
+        }
+        iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        if (topPanelLayout != null) {
+            topPanelLayout.updateColors();
+        }
+        if (topBubblesFadeView != null) {
+            topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        }
+        if (fragmentContextView != null) {
+            fragmentContextView.updateColors();
+        }
+        if (fragmentLocationContextView != null) {
+            fragmentLocationContextView.updateColors();
+        }
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+    }
+
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_windowBackgroundWhite);
+        keys.add(Theme.key_windowBackgroundWhiteBlackText);
+        keys.add(Theme.key_windowBackgroundWhiteGrayText);
+        keys.add(Theme.key_actionBarDefaultIcon);
+        keys.add(Theme.key_actionBarDefaultTitle);
+        keys.add(Theme.key_actionBarDefaultSelector);
+        keys.add(Theme.key_actionBarActionModeDefault);
+        keys.add(Theme.key_actionBarActionModeDefaultIcon);
+        keys.add(Theme.key_actionBarActionModeDefaultTop);
+        keys.add(Theme.key_actionBarActionModeDefaultSelector);
+        keys.add(Theme.key_actionBarDefaultSubmenuBackground);
+        keys.add(Theme.key_actionBarDefaultSubmenuItem);
+        keys.add(Theme.key_actionBarDefaultSubmenuItemIcon);
+        keys.add(Theme.key_dialogButtonSelector);
+        keys.add(Theme.key_telegram_color_dialogsLogo);
+        keys.add(Theme.key_telegram_color_text);
+        keys.add(Theme.key_chats_name);
+        keys.add(Theme.key_chats_message);
+        keys.add(Theme.key_chats_message_threeLines);
+        keys.add(Theme.key_chats_nameMessage);
+        keys.add(Theme.key_chats_nameMessage_threeLines);
+        keys.add(Theme.key_chats_attachMessage);
+        keys.add(Theme.key_chats_date);
+        keys.add(Theme.key_chats_pinnedIcon);
+        keys.add(Theme.key_chats_pinnedOverlay);
+        keys.add(Theme.key_chats_verifiedBackground);
+        keys.add(Theme.key_chats_verifiedCheck);
+        keys.add(Theme.key_checkboxCheck);
+        keys.add(Theme.key_divider);
+        keys.add(Theme.key_listSelector);
+        keys.add(Theme.key_progressCircle);
+    }
+
+    @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ThemeDescription.ThemeDescriptionDelegate cellDelegate = () -> {
-            {
+            if (viewPage != null && viewPage.listView != null) {
                 RecyclerListView list = viewPage.listView;
-                if (list != null) {
-                    int count = list.getChildCount();
-                    for (int a = 0; a < count; a++) {
-                        View child = list.getChildAt(a);
-                        if (child instanceof ProfileSearchCell) {
-                            ((ProfileSearchCell) child).update(0);
-                        } else if (child instanceof SavedChannelCell) {
-                            ((SavedChannelCell) child).update(0);
-                        } else if (child instanceof UserCell) {
-                            ((UserCell) child).update(0);
-                        }
+                int count = list.getChildCount();
+                for (int a = 0; a < count; a++) {
+                    View child = list.getChildAt(a);
+                    if (child instanceof ProfileSearchCell) {
+                        ((ProfileSearchCell) child).update(0);
+                    } else if (child instanceof SavedChannelCell) {
+                        ((SavedChannelCell) child).update(0);
+                    } else if (child instanceof UserCell) {
+                        ((UserCell) child).update(0);
                     }
                 }
             }
-            if (actionBar != null) {
-                actionBar.setPopupBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground), true);
-                actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false, true);
-                actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), true, true);
-                actionBar.setPopupItemsSelectorColor(getThemedColor(Theme.key_dialogButtonSelector), true);
-                actionBar.updateColors();
-            }
-
-            if (filterOptions != null) {
-                filterOptions.updateColors();
-            }
-            if (blurredView != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    blurredView.setForeground(new ColorDrawable(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 100)));
-                }
-            }
-
-            iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-            if (topPanelLayout != null) {
-                topPanelLayout.updateColors();
-            }
-            if (topBubblesFadeView != null) {
-                topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            }
-            if (fragmentContextView != null) {
-                fragmentContextView.updateColors();
-            }
-            if (fragmentLocationContextView != null) {
-                fragmentLocationContextView.updateColors();
-            }
+            cellDelegateThemeColors();
         };
 
         ArrayList<ThemeDescription> arrayList = new ArrayList<>();
@@ -3820,7 +3829,7 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     private void doRefresh() {
-        if (savedChannelsMainAdapter == null || refreshAnimator != null) {
+        if (savedChannelsMainAdapter == null || refreshAnimator != null || savedChannelsMainAdapter.getChats().isEmpty()) {
             return;
         }
         SavedChannelsDataCache.getInstance(currentAccount).lastRefreshTime = System.currentTimeMillis();
@@ -3836,8 +3845,15 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
             return;
         }
         final View icon = refreshItem.getIconView();
-        icon.setPivotX(icon.getWidth() / 2f);
-        icon.setPivotY(icon.getHeight() / 2f);
+        if (icon.getWidth() > 0 && icon.getHeight() > 0) {
+            icon.setPivotX(icon.getWidth() / 2f);
+            icon.setPivotY(icon.getHeight() / 2f);
+        } else {
+            icon.post(() -> {
+                icon.setPivotX(icon.getWidth() / 2f);
+                icon.setPivotY(icon.getHeight() / 2f);
+            });
+        }
         refreshAnimator = ObjectAnimator.ofFloat(icon, View.ROTATION, 360f, 0f);
         refreshAnimator.setDuration(700);
         refreshAnimator.setInterpolator(new LinearInterpolator());
@@ -3875,12 +3891,10 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
     /* Blur */
 
-    private ViewPositionWatcher viewPositionWatcher;
-
     private final @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;
-    private final @Nullable BlurredBackgroundSourceRenderNode iBlur3SourceGlassFrosted;
-    private final @Nullable BlurredBackgroundSourceRenderNode iBlur3SourceGlass;
-    private final @NonNull BlurredBackgroundSourceColor iBlur3SourceColor;
+    private final @Nullable GlassSourceRenderNode iBlur3SourceGlassFrosted;
+    private final @Nullable GlassSourceRenderNode iBlur3SourceGlass;
+    private final @NonNull GlassSourceColor iBlur3SourceColor;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryFrostedLiquidGlass;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryBlur;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryLiquidGlass;
@@ -3896,44 +3910,33 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
         iBlur3Positions.add(iBlur3PositionMainTabs);
     }
 
-    private void blur3_InvalidateBlur() {
+    private void invalidateBlurCaptures(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || fragmentView == null || actionBar == null) {
             return;
         }
 
-        final int additionalList = dp(48);
-        final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(MAIN_TABS_MARGIN);
-        final int mainTabTop = mainTabBottom - dp(MAIN_TABS_HEIGHT);
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+            final int additionalList = dp(48);
+            final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(MAIN_TABS_MARGIN);
+            final int mainTabTop = mainTabBottom - dp(MAIN_TABS_HEIGHT);
 
-        final int actionBarHeight = actionBar.getMeasuredHeight()
-            + dp(0)
-            + (topPanelLayout != null && topPanelLayout.getVisibility() == View.VISIBLE ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0)
-            + ((int) scrollYOffset);
+            final int actionBarHeight = actionBar.getMeasuredHeight()
+                + (topPanelLayout != null && topPanelLayout.getVisibility() == View.VISIBLE ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0)
+                + ((int) scrollYOffset);
 
-        final int actionBarHeightSearch = actionBar.getMeasuredHeight()
-            + dp(30);
+            iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), actionBarHeight + additionalList);
 
-        iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), lerp(actionBarHeight, actionBarHeightSearch, 0) + additionalList );
+            boolean hasBottomBlur = false;
+            if (hasMainTabs) {
+                iBlur3PositionMainTabs.set(0, mainTabTop, fragmentView.getMeasuredWidth(), mainTabBottom);
+                iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
 
-        boolean hasBottomBlur = false;
-        if (hasMainTabs) {
-            iBlur3PositionMainTabs.set(0, mainTabTop, fragmentView.getMeasuredWidth(), mainTabBottom);
-            iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+                hasBottomBlur = true;
+            }
 
-            hasBottomBlur = true;
+            scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         }
-
-        scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
-
-        if (iBlur3SourceGlassFrosted != null) {
-            iBlur3SourceGlassFrosted.setSize(fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
-            iBlur3SourceGlassFrosted.updateDisplayListIfNeeded();
-        }
-        if (iBlur3SourceGlass != null) {
-            iBlur3SourceGlass.setSize(fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
-            iBlur3SourceGlass.updateDisplayListIfNeeded();
-        }
     }
 
     private int calculateListViewPaddingBottom() {
@@ -3941,8 +3944,13 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
     }
 
     @Override
-    public BlurredBackgroundSourceRenderNode getGlassSource() {
+    public GlassSourceRenderNode getGlassSource() {
         return iBlur3SourceGlass;
+    }
+
+    @Override
+    public GlassSourceRenderNode getFrostedGlassSource() {
+        return iBlur3SourceGlassFrosted;
     }
 
     @Override
@@ -3964,7 +3972,6 @@ public class SavedChannelsActivity extends BaseFragment implements NotificationC
 
     private void checkInsets() {
         checkUi_chatListViewPaddingsBottom();
-        blur3_InvalidateBlur();
     }
 
     private void checkUi_chatListViewPaddingsBottom() {

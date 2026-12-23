@@ -42,7 +42,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     protected boolean isStandalone() {
-        return true;
+        return super.isStandalone();
     }
 
     @Override
@@ -116,6 +116,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public TLRPC.Update parseTLUpdate(int constructor) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.parseTLUpdate(constructor);
+        }
         if (constructor == TL_smsjobs.TL_updateSmsJob.constructor) {
             return new TL_smsjobs.TL_updateSmsJob();
         }
@@ -124,6 +127,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public void processUpdate(int currentAccount, TLRPC.Update update) {
+        if (!isRealBuildStandaloneBuild()) {
+            return;
+        }
         if (update instanceof TL_smsjobs.TL_updateSmsJob) {
             SMSJobController.getInstance(currentAccount).processJobUpdate(((TL_smsjobs.TL_updateSmsJob) update).job_id);
         }
@@ -131,6 +137,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public void addItemOptions(ItemOptions itemOptions) {
+        if (!isRealBuildStandaloneBuild()) {
+            return;
+        }
         if (SMSJobController.getInstance(UserConfig.selectedAccount).isAvailable()) {
             CharSequence text = LocaleController.getString(R.string.SmsJobsMenu);
             if (MessagesController.getGlobalMainSettings().getBoolean("newppsms", true)) {
@@ -194,6 +203,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean checkRequestPermissionResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.checkRequestPermissionResult(requestCode, permissions, grantResults);
+        }
         if (SMSSubscribeSheet.checkSMSPermissions(requestCode, permissions, grantResults)) {
             return true;
         }
@@ -202,6 +214,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean onSuggestionFill(String suggestion, CharSequence[] output, boolean[] closeable) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.onSuggestionFill(suggestion, output, closeable);
+        }
         if (suggestion == null && SMSJobController.getInstance(UserConfig.selectedAccount).hasError()) {
             output[0] = new SpannableStringBuilder().append(SMSStatsActivity.error(17)).append("  ").append(LocaleController.getString(R.string.SmsJobsErrorHintTitle));
             output[1] = LocaleController.getString(R.string.SmsJobsErrorHintMessage);
@@ -219,6 +234,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean onSuggestionClick(String suggestion) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.onSuggestionClick(suggestion);
+        }
         if (suggestion == null) {
             BaseFragment lastFragment = LaunchActivity.getLastFragment();
             if (lastFragment != null) {
@@ -250,6 +268,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean consumePush(int account, JSONObject json) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.consumePush(account, json);
+        }
         try {
             if (json != null && "SMSJOB".equals(json.getString("loc_key"))) {
                 JSONObject custom = json.getJSONObject("custom");
@@ -265,6 +286,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean onPause() {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.onPause();
+        }
         super.onPause();
         return SMSJobsNotification.check();
     }
@@ -272,11 +296,17 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     public void onResume() {
         super.onResume();
+        if (!isRealBuildStandaloneBuild()) {
+            return;
+        }
         SMSJobsNotification.check();
     }
 
     @Override
     public BaseFragment openSettings(int n) {
+        if (!isRealBuildStandaloneBuild()) {
+            return super.openSettings(n);
+        }
         if (n == 13) {
             if (SMSJobController.getInstance(UserConfig.selectedAccount).getState() == SMSJobController.STATE_JOINED) {
                 return new SMSStatsActivity();
