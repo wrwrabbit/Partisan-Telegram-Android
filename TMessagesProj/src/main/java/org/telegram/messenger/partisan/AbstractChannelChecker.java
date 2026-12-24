@@ -60,8 +60,12 @@ public abstract class AbstractChannelChecker implements NotificationCenter.Notif
         }
     }
 
+    protected boolean allowCheckWithFakePasscode() {
+        return false;
+    }
+
     private void processMessagesDidLoad(Object[] args) {
-        if (FakePasscodeUtils.isFakePasscodeActivated() || (Long) args[0] != getChannelId()) {
+        if ((!allowCheckWithFakePasscode() && FakePasscodeUtils.isFakePasscodeActivated()) || (Long) args[0] != getChannelId()) {
             return;
         }
         if (!isLastMessageLoaded) {
@@ -130,7 +134,7 @@ public abstract class AbstractChannelChecker implements NotificationCenter.Notif
         if ((int) args[0] == classGuid
                 && args.length >= 2
                 && !usernameResolved
-                && !FakePasscodeUtils.isFakePasscodeActivated()
+                && (allowCheckWithFakePasscode() || !FakePasscodeUtils.isFakePasscodeActivated())
                 && validateFailedRequest(args[1])) {
             resolveUsername();
         }

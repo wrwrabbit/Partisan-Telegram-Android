@@ -44,6 +44,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.GalleryAlbums;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
@@ -59,6 +60,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.PhotoPickerAlbumsCell;
 import org.telegram.ui.Components.AlertsCreator;
@@ -70,7 +72,11 @@ import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 
+import org.telegram.utils.gallery.GallerySnapshot;
+import org.telegram.utils.gallery.GalleryStore;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HashMap;
 
 public class PhotoAlbumPickerActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
@@ -85,6 +91,9 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
     private ArrayList<Object> selectedPhotosOrder = new ArrayList<>();
 
     private ArrayList<MediaController.AlbumEntry> albumsSorted = null;
+    /** This picker's albums and photo entries; the gallery itself is in GalleryStore. */
+    private final GalleryAlbums galleryAlbums = new GalleryAlbums();
+    private final GalleryStore.Listener galleryListener = GalleryStore.weakListener(this, PhotoAlbumPickerActivity::onGalleryUpdate);
 
     private boolean loading = false;
 
@@ -136,15 +145,13 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
 
     @Override
     public boolean onFragmentCreate() {
-        if (selectPhotoType == SELECT_TYPE_AVATAR || selectPhotoType == SELECT_TYPE_WALLPAPER || selectPhotoType == SELECT_TYPE_QR || !allowSearchImages) {
-            albumsSorted = MediaController.allPhotoAlbums;
-        } else {
-            albumsSorted = MediaController.allMediaAlbums;
-        }
+        final GalleryStore store = GalleryStore.getInstance();
+        store.addListener(galleryListener);
+        galleryAlbums.update(store.snapshot(), entry -> selectedPhotos.containsValue(entry));
+        albumsSorted = galleryAlbums.isLoaded() ? pickAlbums() : null;
         loading = albumsSorted == null;
-        MediaController.loadGalleryPhotosAlbums(classGuid);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.albumsDidLoad);
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.closeChats);
+        store.load(classGuid);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.closeChats);
         return super.onFragmentCreate();
     }
 
@@ -153,17 +160,17 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         if (commentTextView != null) {
             commentTextView.onDestroy();
         }
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
+        GalleryStore.getInstance().removeListener(galleryListener);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.closeChats);
         super.onFragmentDestroy();
     }
 
     @Override
     public View createView(Context context) {
-        actionBar.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
-        actionBar.setTitleColor(Theme.getColor(Theme.key_dialogTextBlack));
-        actionBar.setItemsColor(Theme.getColor(Theme.key_dialogTextBlack), false);
-        actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_dialogButtonSelector), false);
+        ThemeBind.backgroundColor(actionBar, Theme.key_dialogBackground);
+        ThemeBind.actionBarTitleColor(actionBar, Theme.key_dialogTextBlack);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_dialogTextBlack, false);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_dialogButtonSelector, false);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -317,7 +324,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
                 super.requestLayout();
             }
         };
-        sizeNotifierFrameLayout.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
+        ThemeBind.backgroundColor(sizeNotifierFrameLayout, Theme.key_dialogBackground);
         fragmentView = sizeNotifierFrameLayout;
 
         actionBar.setTitle(LocaleController.getString(R.string.Gallery));
@@ -331,7 +338,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         listView.setDrawingCacheEnabled(false);
         sizeNotifierFrameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
         listView.setAdapter(listAdapter = new ListAdapter(context));
-        listView.setGlowColor(Theme.getColor(Theme.key_dialogBackground));
+        ThemeBind.listGlowColor(listView, Theme.key_dialogBackground);
 
         emptyView = new TextView(context);
         emptyView.setTextColor(0xff808080);
@@ -356,7 +363,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         sizeNotifierFrameLayout.addView(shadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 3, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 48));
 
         frameLayout2 = new FrameLayout(context);
-        frameLayout2.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
+        ThemeBind.backgroundColor(frameLayout2, Theme.key_dialogBackground);
         frameLayout2.setVisibility(View.INVISIBLE);
         frameLayout2.setTranslationY(AndroidUtilities.dp(48));
         sizeNotifierFrameLayout.addView(frameLayout2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.BOTTOM));
@@ -367,7 +374,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         }
         commentTextView = new EditTextEmoji(context, sizeNotifierFrameLayout, null, EditTextEmoji.STYLE_DIALOG, false);
         InputFilter[] inputFilters = new InputFilter[1];
-        inputFilters[0] = new InputFilter.LengthFilter(MessagesController.getInstance(UserConfig.selectedAccount).maxCaptionLength);
+        inputFilters[0] = new InputFilter.LengthFilter(MessagesController.getInstance(UserConfig.selectedAccount).getCaptionMaxLengthLimit());
         commentTextView.setFilters(inputFilters);
         commentTextView.setHint(LocaleController.getString(R.string.AddCaption));
         EditTextBoldCursor editText = commentTextView.getEditText();
@@ -408,7 +415,7 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         writeButton.setBackgroundDrawable(writeButtonDrawable);
         writeButton.setImageResource(R.drawable.attach_send);
         writeButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        writeButton.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogFloatingIcon), PorterDuff.Mode.MULTIPLY));
+        ThemeBind.colorFilter(writeButton, Theme.key_dialogFloatingIcon, PorterDuff.Mode.MULTIPLY);
         writeButton.setScaleType(ImageView.ScaleType.CENTER);
         if (Build.VERSION.SDK_INT >= 21) {
             writeButton.setOutlineProvider(new ViewOutlineProvider() {
@@ -593,28 +600,34 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.albumsDidLoad) {
-            int guid = (Integer) args[0];
-            if (classGuid == guid) {
-                if (selectPhotoType == SELECT_TYPE_AVATAR || selectPhotoType == SELECT_TYPE_WALLPAPER || selectPhotoType == SELECT_TYPE_QR || !allowSearchImages) {
-                    albumsSorted = (ArrayList<MediaController.AlbumEntry>) args[2];
-                } else {
-                    albumsSorted = (ArrayList<MediaController.AlbumEntry>) args[1];
-                }
-                if (progressView != null) {
-                    progressView.setVisibility(View.GONE);
-                }
-                if (listView != null && listView.getEmptyView() == null) {
-                    listView.setEmptyView(emptyView);
-                }
-                if (listAdapter != null) {
-                    listAdapter.notifyDataSetChanged();
-                }
-                loading = false;
-            }
-        } else if (id == NotificationCenter.closeChats) {
+        if (id == NotificationCenter.closeChats) {
             removeSelfFromStack(true);
         }
+    }
+
+    private ArrayList<MediaController.AlbumEntry> pickAlbums() {
+        if (selectPhotoType == SELECT_TYPE_AVATAR || selectPhotoType == SELECT_TYPE_WALLPAPER || selectPhotoType == SELECT_TYPE_QR || !allowSearchImages) {
+            return galleryAlbums.photoAlbums;
+        }
+        return galleryAlbums.mediaAlbums;
+    }
+
+    /** Every gallery update, not only the answer to this picker's own load: the albums follow MediaStore changes. */
+    private static void onGalleryUpdate(PhotoAlbumPickerActivity picker, GallerySnapshot current, int[] guids) {
+        if (!picker.galleryAlbums.update(current, entry -> picker.selectedPhotos.containsValue(entry)) && picker.albumsSorted != null) {
+            return;
+        }
+        picker.albumsSorted = picker.pickAlbums();
+        if (picker.progressView != null) {
+            picker.progressView.setVisibility(View.GONE);
+        }
+        if (picker.listView != null && picker.listView.getEmptyView() == null) {
+            picker.listView.setEmptyView(picker.emptyView);
+        }
+        if (picker.listAdapter != null) {
+            picker.listAdapter.notifyDataSetChanged();
+        }
+        picker.loading = false;
     }
 
     @Override
@@ -907,18 +920,18 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
-        themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_dialogBackground));
 
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_dialogBackground));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_dialogTextBlack));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_dialogTextBlack));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_dialogButtonSelector));
 
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_dialogBackground));
 
-        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, null, new Drawable[]{Theme.chat_attachEmptyDrawable}, null, Theme.key_chat_attachEmptyImage));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, null, null, null, Theme.key_chat_attachPhotoBackground));
 
         return themeDescriptions;
+    }
+
+    /** theme editor: colors this page shows (former ThemeDescription keys) */
+    @Override
+    public void addThemeColorKeys(HashSet<Integer> keys) {
+        super.addThemeColorKeys(keys);
+        keys.add(Theme.key_chat_attachEmptyImage);
     }
 }

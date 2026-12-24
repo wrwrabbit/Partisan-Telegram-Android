@@ -73,14 +73,21 @@ public class FileProtectionDatabaseCleaner {
             clearTable(new TableInfo("topics") {{ dialogIdColumn = "did"; }});
             clearTable(new TableInfo("scheduled_messages_v2"));
             clearTable(new TableInfo("chat_pinned_v2"));
+            clearTable(new TableInfo("chat_pinned_count"));
             clearTable(new TableInfo("ephemeral_messages") {{ dialogIdColumn = "dialog_id"; }});
             clearTable(new TableInfo("bot_keyboard"));
             clearTable(new TableInfo("bot_keyboard_topics"));
             clearTable(new TableInfo("users_data") {{ keepRecentSearch = true; keepUsersWithSecretChats = true; }});
             clearTable(new TableInfo("quick_replies_messages") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("welcome_messages") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("user_phones_v7") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("tag_message_id") {{ keepEncryptedGroups = false; }});
             clearTable(new TableInfo("user_contacts_v7") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("dialog_filter_cache") {{ dialogIdColumn = "did"; }});
+            clearTable(new TableInfo("widget_state"));
+            clearTable(new TableInfo("widget_heights"));
+            clearTable(new TableInfo("news_feed_messages") {{ keepEncryptedGroups = false; }});
+            clearTable(new TableInfo("news_feed_state") {{ keepEncryptedGroups = false; }});
             if (deletedCount > 100) {
                 compressDb();
             }

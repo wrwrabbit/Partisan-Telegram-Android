@@ -3,9 +3,11 @@ package org.telegram.messenger.partisan.ui;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.partisan.HtmlMessageBlocker;
 import org.telegram.messenger.partisan.Utils;
 import org.telegram.messenger.partisan.settings.PartisanTelegramSettings;
 import org.telegram.messenger.partisan.ui.items.AbstractViewItem;
@@ -46,6 +48,7 @@ public class ChatsAndChannelsSettingsFragment extends PartisanBaseFragment {
             SharedConfig.allowRenameChat,
             SharedConfig.showId,
             PartisanTelegramSettings.showPartisanUnsupportedMediaText.get().orElse(true),
+            PartisanTelegramSettings.blockHtmlMessages.get().orElse(true),
         };
         int enabled = 0;
         for (boolean toggleValue : toggleValues) {
@@ -124,6 +127,11 @@ public class ChatsAndChannelsSettingsFragment extends PartisanBaseFragment {
                             SharedConfig.saveConfig();
                         }),
                 new DescriptionItem(this, getString(R.string.ReactToMessagesInfo)),
+                new ToggleItem(this,
+                        getString(R.string.BlockHtmlMessages),
+                        () -> PartisanTelegramSettings.blockHtmlMessages.get().orElse(true),
+                        HtmlMessageBlocker::setBlocked),
+                new DescriptionItem(this, getString(R.string.BlockHtmlMessagesInfo)),
                 new HeaderItem(this, getString(R.string.InterfaceElements)),
                 new ToggleItem(this,
                         formatString(R.string.ShowQuotedLabel, getString(R.string.DeleteMyMessages)),
@@ -165,6 +173,7 @@ public class ChatsAndChannelsSettingsFragment extends PartisanBaseFragment {
                         newValue -> {
                             PartisanTelegramSettings.showPartisanUnsupportedMediaText.set(newValue);
                             Utils.updateMessagesPreview();
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.htmlMessagesBlockStateChanged);
                         }),
                 new DescriptionItem(this, getString(R.string.PartisanUnsupportedMediaSettingInfo)),
         };

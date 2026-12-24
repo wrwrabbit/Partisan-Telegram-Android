@@ -75,7 +75,7 @@ public class FileProtectionDbEncryption {
     }
 
     private static byte[] syncExistingEncryptedFile(int account, File dbFile) throws Exception {
-        if (!FileProtectionUtils.encryptionEnabledByConfig(account)) {
+        if (FileProtectionUtils.shouldDecryptExistingDatabase(account)) {
             decryptOrDeleteEncryptedFile(account, dbFile);
             return null;
         }
@@ -83,7 +83,7 @@ public class FileProtectionDbEncryption {
     }
 
     private static byte[] createKeyAndEncryptFileIfEnabled(int account, File dbFile) throws Exception {
-        if (!FileProtectionUtils.encryptionEnabledByConfig(account)) {
+        if (!FileProtectionUtils.shouldEncryptDatabase(account)) {
             deleteStaleKeyBlob(account);
             return null;
         }
@@ -118,7 +118,7 @@ public class FileProtectionDbEncryption {
 
     private static boolean staysPlaintextDespiteEncryptionEnabled(int account, File dbFile) {
         try {
-            return encryptionSupported() && FileProtectionUtils.encryptionEnabledByConfig(account)
+            return encryptionSupported() && FileProtectionUtils.shouldEncryptDatabase(account)
                     && !(hasContent(dbFile) && isEncrypted(dbFile));
         } catch (Exception e) {
             return false;
@@ -161,6 +161,17 @@ public class FileProtectionDbEncryption {
             return "";
         }
         return " KEY \"x'" + Utilities.bytesToHex(key) + "'\"";
+    }
+
+    public static byte[] getKeySpecForEncryptedFileOrThrow(int account, File dbFile) throws Exception {
+        if (!encryptionSupported() || !hasContent(dbFile) || !isEncrypted(dbFile)) {
+            return null;
+        }
+        byte[] key = FileProtectionEncryptionKeyStore.getKeyIfExists(KeyType.DATABASE, account);
+        if (key == null) {
+            throw new IllegalStateException("database encryption key is unavailable");
+        }
+        return toKeySpec(key);
     }
 
     static boolean encryptionSupported() {

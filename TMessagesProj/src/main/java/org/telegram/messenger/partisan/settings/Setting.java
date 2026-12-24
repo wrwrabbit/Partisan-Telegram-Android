@@ -14,7 +14,7 @@ public abstract class Setting<T> {
     protected final String key;
     protected final T defaultValue;
     private Supplier<Boolean> conditionForGet;
-    private String preferencesName = "userconfing";
+    private String preferencesName = "mainconfig";
 
     public Setting(String key, T defaultValue) {
         this.key = key;
@@ -53,6 +53,10 @@ public abstract class Setting<T> {
     protected abstract void putValue(SharedPreferences.Editor editor, T newValue);
 
     public abstract void load();
+
+    public String getKey() {
+        return key;
+    }
 
     public void setConditionForGet(Supplier<Boolean> conditionForGet) {
         this.conditionForGet = conditionForGet;

@@ -136,7 +136,7 @@
     <string name="SavedChannelsInSettings">В основних налаштуваннях</string>
     <string name="SavedChannelsInSettingsInfo">Показує пункт «Збережені канали» на екрані основних налаштувань.</string>
     <string name="SavedChannelsAsTab">Замінити вкладку контактів</string>
-    <string name="SavedChannelsAsTabInfo">Замінює вкладку «Контакти» на головному екрані на вкладку «Збережені канали». Кнопка «Контакти» переміщується до меню списку чатів.</string>
+    <string name="SavedChannelsAsTabInfo">Замінює вкладку «Контакти» або «Новини» на головному екрані на вкладку «Збережені канали». Якщо замінено вкладку «Новини», вона переміщується до меню списку чатів.</string>
     <string name="MainTabsSavedChannels">Збережені</string>
     <string name="ClearSavedChannels">Очищати збережені канали</string>
     <string name="OnScreenLockActionTitle">Дії при блокуванні екрану</string>
@@ -432,6 +432,12 @@
     <string name="ShowQuotedLabel">Показувати «%s»</string>
     <string name="AccidentalActionsProtection">Захист від випадкових дій</string>
     <string name="CancelDataTransfer">Скасувати перенесення даних</string>
-    <string name="PartisanUnsupportedMediaSetting">Партизанське повідомлення-заглушка</string>
-    <string name="PartisanUnsupportedMediaSettingInfo">Якщо повідомлення не підтримується, буде показуватися повідомлення про швидкий вихід Партизанського Телеграма. Вимкніть, щоб показувати стандартне повідомлення.</string>
+    <string name="PartisanUnsupportedMediaSetting">Партизанські повідомлення-заглушки</string>
+    <string name="PartisanUnsupportedMediaSettingInfo">Згадувати Партизанський Телеграм у заглушках для непідтримуваних і заблокованих HTML-повідомлень. Вимкніть, щоб показувати нейтральні заглушки без згадки Партизанського Телеграма.</string>
+    <string name="ShowNewsTab">Показувати вкладку «Новини»</string>
+    <string name="ShowNewsTabInfo">Якщо вимкнути, вкладку новин буде замінено на вкладку «Контакти». Навіть якщо фальшивий код блокування активовано.</string>
+    <string name="BlockHtmlMessages">Блокувати HTML-повідомлення</string>
+    <string name="BlockHtmlMessagesInfo">Заборонити запуск HTML-повідомлень. У режимі фальшивого коду блокування HTML-повідомлення працюють як зазвичай.</string>
+    <string name="HtmlMessageBlockedTitle">HTML-повідомлення заблоковано</string>
+    <string name="HtmlMessageBlockedText">HTML-повідомлення заблоковано в налаштуваннях Партизанського Телеграма.</string>
 </resources>

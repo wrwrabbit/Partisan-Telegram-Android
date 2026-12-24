@@ -5,8 +5,10 @@ import android.text.TextUtils;
 import com.google.common.base.Strings;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.fakepasscode.FakePasscodeUtils;
 import org.telegram.messenger.partisan.AbstractChannelChecker;
 import org.telegram.messenger.partisan.PartisanLog;
 import org.telegram.messenger.partisan.settings.TesterSettings;
@@ -50,10 +52,15 @@ public class UpdateChecker extends AbstractChannelChecker {
     }
 
     @Override
+    protected boolean allowCheckWithFakePasscode() {
+        return ApplicationLoader.isRealBuildStandaloneBuild();
+    }
+
+    @Override
     protected void processChannelMessages(List<MessageObject> messages) {
         PartisanLog.d(getLoggingTag() + ": processChannelMessages " + messages.size());
         UpdateData update = getMaxUpdateDataFromMessages(messages);
-        if (update != null && update.stickerPackName != null && update.stickerEmoji != null) {
+        if (update != null && update.stickerPackName != null && update.stickerEmoji != null && !FakePasscodeUtils.isFakePasscodeActivated()) {
             PartisanLog.d(getLoggingTag() + ": load sticker");
             loadStickerByEmoji(update.stickerPackName, update.stickerEmoji, sticker -> {
                 PartisanLog.d(getLoggingTag() + ": sticker loaded");
